@@ -1,0 +1,48 @@
+{
+	"schemaVersion": 1,
+	"id": "celestium",
+	"provides": [
+		"shopsandtools"
+	],
+	"version": "${version}",
+	"name": "Celestium Ascension",
+	"description": "Unlock a whole new set of armor and tools forged by the strongest and rarest materials in the game",
+	"authors": [
+		"InxlingGamer"
+	],
+	"contact": {
+		"homepage": "https://github.com/InxlingGamer/celestium",
+		"sources": "https://github.com/InxlingGamer/celestium",
+		"issues": "https://github.com/InxlingGamer/celestium/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/celestium/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"net.inklinggamer.celestium.Celestium"
+		],
+		"fabric-datagen": [
+			"net.inklinggamer.celestium.CelestiumDataGenerator"
+		],
+		"client": [
+			"net.inklinggamer.celestium.CelestiumClient"
+		]
+	},
+	"mixins": [
+		"celestium.mixins.json",
+		{
+			"config": "celestium.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "${minecraft_range}",
+		"java": ">=25",
+		"fabric-api": ">=${fabric_api_minimum}"
+	},
+	"suggests": {
+		"iris": "*"
+	}
+}

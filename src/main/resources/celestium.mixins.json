@@ -1,0 +1,33 @@
+{
+	"required": true,
+	"package": "net.inklinggamer.celestium.mixin",
+	"plugin": "net.inklinggamer.celestium.compat.OptionalMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"AbstractHorseEntityMixin",
+		"AnvilScreenHandlerMixin",
+		"BlockItemMixin",
+		"ChangeItemDamageEnchantmentEffectMixin",
+		"EasyAnvilsMenuMixin",
+		"EntityInvoker",
+		"ExperienceOrbEntityMixin",
+		"ItemStackNameMixin",
+		"LivingEntityMixin",
+		"MobEntityMixin",
+		"PlayerEntityMixin",
+		"PlayerAdvancementsAccessor",
+		"PowderSnowBlockMixin",
+		"ServerPlayerInteractionManagerMixin",
+		"ServerWorldMixin",
+		"ServerPlayNetworkHandlerMixin",
+		"SmithingScreenHandlerMixin",
+		"VibrationListenerMixin",
+		"WardenEntityMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

@@ -1,0 +1,500 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+// Choose the Minecraft version with -Pmc=26.4. Without it, the build uses gradle.properties and only src/.
+// Other versions add versions/<version>/gradle.properties, and their folders replace the files of src/ that differ.
+def baseProperties = new Properties()
+file("gradle.properties").withInputStream { baseProperties.load(it) }
+def baseMinecraft = baseProperties.minecraft_version
+def mc = providers.gradleProperty("mc").getOrElse(baseMinecraft)
+def overlays = []
+if (mc != baseMinecraft) {
+	def versionProperties = new Properties()
+	file("versions/${mc}/gradle.properties").withInputStream { versionProperties.load(it) }
+	// Properties given on the command line win, for example -Pminecraft_version=26.1.1
+	versionProperties.each { key, value -> if (!gradle.startParameter.projectProperties.containsKey(key)) project.ext.set(key, value) }
+	overlays = project.version_folders.split(",").collect { "versions/${it}" }
+	layout.buildDirectory = file("build/versions/${mc}")
+}
+
+version = "${project.mod_version}+mc${project.minecraft_label}"
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	// Add repositories to retrieve artifacts from in here.
+	// You should only use this when depending on other mods because
+	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
+	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
+	// for more information about repositories.
+}
+
+fabricApi {
+	configureDataGeneration {
+		client = true
+		if (mc != baseMinecraft) {
+			outputDirectory = file("versions/${mc}/src/main/generated")
+		}
+	}
+}
+
+// A file in a later folder replaces the file with the same path in the earlier ones.
+def sourceRoots = [projectDir.toPath()] + overlays.collect { file(it).toPath() }
+def isReplaced = { File source ->
+	def index = sourceRoots.findLastIndexOf { source.toPath().startsWith(it) }
+	index >= 0 && sourceRoots.drop(index + 1).any { it.resolve(sourceRoots[index].relativize(source.toPath())).toFile().isFile() }
+}
+sourceSets.configureEach { sourceSet ->
+	[java: sourceSet.java, resources: sourceSet.resources].each { kind, sources ->
+		overlays.each { sources.srcDir("${it}/src/${sourceSet.name}/${kind}") }
+		if (overlays) {
+			sources.exclude { !it.directory && isReplaced(it.file) }
+		}
+	}
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		celestium {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API. This is technically optional, but you probably want it anyway.
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	
+}
+
+processResources {
+	def metadata = [
+		version: project.version,
+		minecraft_range: project.minecraft_range,
+		loader_version: project.loader_version,
+		fabric_api_minimum: project.fabric_api_version.split(/\+/)[0]
+	]
+	inputs.properties metadata
+
+	filesMatching("fabric.mod.json") {
+		expand metadata
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+tasks.withType(JavaExec).configureEach {
+	javaLauncher.set(javaToolchains.launcherFor {
+		languageVersion = JavaLanguageVersion.of(25)
+	})
+	systemProperty "celestium.overlays", overlays.join(",")
+}
+
+java {
+	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
+	// if it is present.
+	// If you remove this line, sources will not be generated.
+	withSourcesJar()
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.register("runXpBonusTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium XP multiplier tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.player.CelestiumExperienceManagerTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumHoeTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium hoe feature tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.player.CelestiumHoeFeatureTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumShovelTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium shovel feature tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.player.CelestiumShovelFeatureTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+sourceSets.test.runtimeClasspath += sourceSets.client.output
+
+tasks.register("runCelestiumPickaxeTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium pickaxe feature tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.item.CelestiumPickaxeFeatureTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumLeggingsTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium leggings flight tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.player.CelestiumLeggingsManagerTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumHorseArmorTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium horse armor tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.player.CelestiumHorseArmorManagerTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumBootsTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium boots wall-climb movement and sound tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.player.CelestiumBootsManagerTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumBlockTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium block property tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.block.CelestiumBlockPropertiesTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumBlockItemAssetTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium block item asset tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.datagen.CelestiumBlockItemAssetTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumIrisCompatTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium Iris compatibility tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.client.CelestiumFroglightIrisCompatTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumMetadataTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium metadata and build naming tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.CelestiumMetadataTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumItemTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium item light tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.item.CelestiumItemTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumTrimTagTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium trim tag tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.item.CelestiumTrimTagTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumSmithingResultTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium smithing result tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.item.CelestiumSmithingResultHelperTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumAdvancementTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Celestium advancement helper tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.advancement.CelestiumAdvancementHelperTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runWardenFeatureTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained Warden combat and boss bar feature tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.entity.WardenFeatureTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumMigrationTests", JavaExec) {
+	group = "verification"
+	description = "Runs legacy world bridge component, block, progress, and isolation tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.migration.CelestiumMigrationTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumMixinTargetTests", JavaExec) {
+	group = "verification"
+	description = "Audits every configured Mixin target against the bytecode of the chosen Minecraft version."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.mixin.CelestiumMixinTargetTest"
+	dependsOn(tasks.named("testClasses"), tasks.named("clientClasses"))
+}
+
+tasks.named("test") {
+	dependsOn(tasks.named("runXpBonusTests"))
+	dependsOn(tasks.named("runCelestiumHoeTests"))
+	dependsOn(tasks.named("runCelestiumPickaxeTests"))
+	dependsOn(tasks.named("runCelestiumShovelTests"))
+	dependsOn(tasks.named("runCelestiumLeggingsTests"))
+	dependsOn(tasks.named("runCelestiumHorseArmorTests"))
+	dependsOn(tasks.named("runCelestiumBootsTests"))
+	dependsOn(tasks.named("runCelestiumBlockTests"))
+	dependsOn(tasks.named("runCelestiumBlockItemAssetTests"))
+	dependsOn(tasks.named("runCelestiumIrisCompatTests"))
+	dependsOn(tasks.named("runCelestiumMetadataTests"))
+	dependsOn(tasks.named("runCelestiumItemTests"))
+	dependsOn(tasks.named("runCelestiumTrimTagTests"))
+	dependsOn(tasks.named("runCelestiumSmithingResultTests"))
+	dependsOn(tasks.named("runCelestiumAdvancementTests"))
+	dependsOn(tasks.named("runWardenFeatureTests"))
+	dependsOn(tasks.named("runCelestiumMigrationTests"))
+	dependsOn(tasks.named("runCelestiumMixinTargetTests"))
+	failOnNoDiscoveredTests = false
+}
+
+tasks.register("identityAudit") {
+	group = "verification"
+	description = "Verifies the canonical identity and the strictly limited legacy compatibility surface."
+
+	doLast {
+		String legacyIdentity = ["shops", "andtools"].join()
+		String prohibitedProductName = ["co", "dex"].join()
+		List<String> legacyAllowlist = [
+			"src/main/java/net/inklinggamer/celestium/migration/",
+			"src/main/resources/assets/${legacyIdentity}/",
+			"src/main/resources/data/${legacyIdentity}/",
+			"src/test/java/net/inklinggamer/celestium/migration/",
+			"src/test/java/net/inklinggamer/celestium/item/CelestiumNameStyleTest.java",
+			"src/main/resources/fabric.mod.json",
+			"MIGRATION.md"
+		]
+		List<String> violations = []
+
+		fileTree(rootDir) {
+			exclude ".git/**", ".gradle/**", ".gradle-user-home/**", ".idea/**", "build/**", "run/**", "logs/**"
+		}.files.findAll { it.isFile() }.each { candidate ->
+			byte[] bytes = candidate.bytes
+			if (bytes.any { it == 0 }) {
+				return
+			}
+			String relative = rootDir.toPath().relativize(candidate.toPath()).toString().replace('\\', '/')
+			String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8)
+			String lower = text.toLowerCase(java.util.Locale.ROOT)
+			if (lower.contains(prohibitedProductName)) {
+				violations.add("${relative}: prohibited product reference")
+			}
+			String sharedPath = relative.replaceFirst("^versions/[^/]+/", "")
+			if (lower.contains(legacyIdentity) && !legacyAllowlist.any { sharedPath.startsWith(it) }) {
+				violations.add("${relative}: legacy identity outside compatibility allowlist")
+			}
+		}
+
+		if (!violations.isEmpty()) {
+			throw new GradleException("Identity audit failed:\n" + violations.join("\n"))
+		}
+	}
+}
+
+tasks.named("sourcesJar") {
+	dependsOn(tasks.named("runDatagen"))
+}
+
+jar {
+	inputs.property "archivesName", project.base.archivesName
+
+	from("LICENSE") {
+		rename { "${it}_${inputs.properties.archivesName}"}
+	}
+}
+
+// configure the maven publication
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			artifactId = project.archives_base_name
+			from components.java
+		}
+	}
+
+	// See https://docs.gradle.org/current/userguide/publishing_maven.html for information on how to set up publishing.
+	repositories {
+		// Add repositories to publish to here.
+		// Notice: This block does NOT have the same function as the block in the top level.
+		// The repositories here will be used for publishing your artifact, not for
+		// retrieving dependencies.
+	}
+}
+
+// Optional, isolated Vision compatibility runs. Iris and Sodium are never bundled.
+if (providers.gradleProperty("visionIris").isPresent()) {
+    repositories { maven { url = "https://api.modrinth.com/maven" } }
+    dependencies {
+        runtimeOnly "maven.modrinth:iris:${project.iris_test_version}"
+        runtimeOnly "maven.modrinth:sodium:${project.sodium_test_version}"
+    }
+}
+def runFolder = mc == baseMinecraft ? "run" : "run/${mc}"
+loom {
+    runs {
+        visionClient {
+            client()
+            runDir(runFolder + (providers.gradleProperty("visionIris").isPresent() ? "/vision-iris" : "/vision-vanilla"))
+        }
+        visionServer {
+            server()
+            runDir(runFolder + "/vision-server-validation")
+        }
+    }
+}
+tasks.register("runCelestiumVisionTests", JavaExec) {
+    group = "verification"
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "net.inklinggamer.celestium.client.xray.CelestiumVisionTest"
+    dependsOn(tasks.named("testClasses"), tasks.named("clientClasses"))
+}
+tasks.named("test") { dependsOn(tasks.named("runCelestiumVisionTests")) }
+
+// Test mod and screenshots are excluded from the production artifact.
+fabricApi {
+    configureTests {
+        modId = "celestium_vision_test"
+        createSourceSet = true
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+        clearRunDirectory = false
+        username = "VisionTest"
+    }
+}
+tasks.named("runVisionServer") { standardInput = System.in }
+
+tasks.register("runCelestiumNameStyleTests", JavaExec) {
+    group = "verification"
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "net.inklinggamer.celestium.item.CelestiumNameStyleTest"
+    dependsOn(tasks.named("testClasses"))
+}
+tasks.named("test") { dependsOn(tasks.named("runCelestiumNameStyleTests")) }
+
+// Optional local compatibility fixtures; none of these mods are bundled or required in production.
+if (providers.gradleProperty("easyAnvilsProfile").isPresent()) {
+    def fixtureMods = file(providers.gradleProperty("easyAnvilsProfile").get()).toPath().resolve("mods")
+    dependencies {
+        if (providers.gradleProperty("easyAnvilsFullProfile").isPresent()) {
+            runtimeOnly files(fileTree(fixtureMods.toFile()) {
+                include "*.jar"
+                exclude "celestium*.jar", "fabric-api-*.jar"
+            })
+        } else {
+            runtimeOnly files(fileTree(fixtureMods.toFile()).filter { it.name ==~ /(?i)(easyanvils|puzzleslib|forgeconfigapiport).*\.jar/ })
+        }
+    }
+}
+if (mc != baseMinecraft) {
+    loom.runs.clientGameTest.runDir("build/versions/${mc}/run/clientGameTest")
+}
+if (providers.gradleProperty("easyAnvilsFullProfile").isPresent()) {
+    loom.runs.clientGameTest.runDir("build/run/easy-anvils-full-profile")
+}
+tasks.named("processGametestResources") {
+    inputs.property("nameCompatibilityOnly", providers.gradleProperty("nameCompatibilityOnly").isPresent())
+    // Runs only some in-game tests, for example -PonlyTest=VisionOutline,GameData
+    def onlyTest = providers.gradleProperty("onlyTest").getOrElse("")
+    inputs.property("onlyTest", onlyTest)
+    filesMatching("fabric.mod.json") {
+        if (onlyTest) {
+            filter { line ->
+                def metadata = new groovy.json.JsonSlurper().parseText(line)
+                metadata.entrypoints["fabric-client-gametest"] = metadata.entrypoints["fabric-client-gametest"].findAll { test -> onlyTest.split(",").any { test.contains(it) } }
+                groovy.json.JsonOutput.toJson(metadata)
+            }
+        }
+        if (providers.gradleProperty("nameCompatibilityOnly").isPresent()) {
+            filter { line ->
+                def metadata = new groovy.json.JsonSlurper().parseText(line)
+                metadata.entrypoints["fabric-client-gametest"] = ["net.inklinggamer.celestium.item.EasyAnvilsNameClientGameTest"]
+                groovy.json.JsonOutput.toJson(metadata)
+            }
+        }
+    }
+}
+tasks.named("runClientGameTest") {
+    if (providers.gradleProperty("easyAnvilsReproduce").isPresent()) {
+        jvmArgs "-Dcelestium.easyAnvilsReproduce=true"
+    }
+}
+
+tasks.register("nameCompatibilityTestJar", Jar) {
+    archiveFileName = "celestium-name-compatibility-test.jar"
+    destinationDirectory = layout.buildDirectory.dir("compatibility")
+    from(sourceSets.gametest.output)
+    dependsOn(tasks.named("gametestClasses"))
+}
+tasks.register("prepareProductionNameCompatibility") {
+    group = "verification"
+    description = "Prepares an offline production-mode client test in a disposable copy of a local profile."
+    dependsOn(tasks.named("nameCompatibilityTestJar"), tasks.named("configureClientLaunch"))
+    doLast {
+        def profile = file(providers.gradleProperty("easyAnvilsProfile").get())
+        def launchTask = tasks.named("runClientGameTest").get()
+        def runDirectory = layout.buildDirectory.dir("run/easy-anvils-production-profile").get().asFile
+        copy { from(new File(profile, "mods")); include "*.jar"; into(new File(runDirectory, "mods")) }
+        copy { from(new File(profile, "config")); into(new File(runDirectory, "config")) }
+        copy { from(tasks.named("nameCompatibilityTestJar").get().archiveFile); into(new File(runDirectory, "mods")) }
+        // The profile's bundled client test API is older than its game. Overlay only the test harness in this disposable copy.
+        def clientTestApi = launchTask.classpath.files.find { it.name.startsWith("fabric-client-gametest-api-v1-6.") }
+        if (clientTestApi == null) throw new GradleException("Missing matching client test API fixture")
+        copy { from(clientTestApi); into(new File(runDirectory, "mods")) }
+        def vanillaJar = new File(profile.parentFile.parentFile, "Install/versions/26.2/26.2.jar")
+        if (!vanillaJar.isFile()) throw new GradleException("Missing installed Minecraft client JAR: " + vanillaJar)
+        def libraries = launchTask.classpath.files.findAll {
+            it.isFile() && !it.toPath().startsWith(new File(profile, "mods").toPath()) &&
+                    !it.name.startsWith("minecraft-") && !it.path.contains("net.fabricmc.fabric-api")
+        }
+        def arguments = ["-Xmx3G", "-Dfabric.development=false", "-Dfabric.client.gametest=true",
+                "-Dfabric.client.gametest.modid=celestium_vision_test",
+                "-Dfabric.gameJarPath=" + vanillaJar.absolutePath,
+                "-cp", (libraries + vanillaJar).collect { it.absolutePath }.join(File.pathSeparator),
+                "net.fabricmc.loader.impl.launch.knot.KnotClient", "--username", "AnvilTest", "--version", "26.2",
+                "--accessToken", "0", "--gameDir", runDirectory.absolutePath,
+                "--assetsDir", file("${gradle.gradleUserHomeDir}/caches/fabric-loom/assets").absolutePath,
+                "--assetIndex", "26.2-32"]
+        file("build/compatibility/production-client.args").text = arguments.collect {
+            '"' + it.toString().replace('\\', '/').replace('"', '\\"') + '"'
+        }.join(System.lineSeparator())
+        println("Prepared production-mode profile test: " + runDirectory)
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "parent": "shopsandtools:celestium/root",
+  "criteria": {
+    "killed_warden": {
+      "trigger": "minecraft:impossible"
+    },
+    "has_warden_heart": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "killed_warden",
+      "has_warden_heart"
+    ]
+  ]
+}

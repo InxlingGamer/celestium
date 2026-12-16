@@ -1,0 +1,12 @@
+{
+  "criteria": {
+    "player_joined": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "player_joined"
+    ]
+  ]
+}

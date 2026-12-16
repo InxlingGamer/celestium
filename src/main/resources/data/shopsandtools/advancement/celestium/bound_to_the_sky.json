@@ -1,0 +1,13 @@
+{
+  "parent": "shopsandtools:celestium/beyond_netherite",
+  "criteria": {
+    "bound_to_the_sky": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "bound_to_the_sky"
+    ]
+  ]
+}

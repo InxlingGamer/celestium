@@ -1,0 +1,23 @@
+{
+	"required": true,
+	"package": "net.inklinggamer.celestium.mixin.client",
+	"plugin": "net.inklinggamer.celestium.compat.OptionalMixinPlugin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AnvilScreenMixin",
+		"EasyAnvilsScreenMixin",
+		"ClientPlayerInteractionManagerAccessor",
+		"ClientPlayerInteractionManagerMixin",
+		"HandledScreenAccessor",
+		"LivingEntityClientMixin",
+		"MinecraftClientMixin",
+		"PlayerEntityClientMixin",
+        "VisionSectionMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

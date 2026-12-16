@@ -1,0 +1,13 @@
+{
+  "parent": "shopsandtools:celestium/executioner_of_the_deep",
+  "criteria": {
+    "a_strange_energy": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "a_strange_energy"
+    ]
+  ]
+}

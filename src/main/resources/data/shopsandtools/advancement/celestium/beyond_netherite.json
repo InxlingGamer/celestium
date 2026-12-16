@@ -1,0 +1,13 @@
+{
+  "parent": "shopsandtools:celestium/executioner_of_the_deep",
+  "criteria": {
+    "has_celestium": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "has_celestium"
+    ]
+  ]
+}

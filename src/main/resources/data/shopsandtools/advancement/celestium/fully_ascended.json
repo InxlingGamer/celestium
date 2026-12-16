@@ -1,0 +1,13 @@
+{
+  "parent": "shopsandtools:celestium/beyond_netherite",
+  "criteria": {
+    "fully_ascended": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "fully_ascended"
+    ]
+  ]
+}

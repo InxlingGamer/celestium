@@ -1,0 +1,13 @@
+{
+  "parent": "shopsandtools:celestium/beyond_netherite",
+  "criteria": {
+    "touch_grass": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "touch_grass"
+    ]
+  ]
+}

@@ -1,0 +1,24 @@
+// 26.4	-999999999-01-01T00:00:00	Celestium Ascension/Tags for minecraft:item
+7e3b4e9c02aaf97b946c2bc56b8b77eeb6de0ead data/celestium/tags/item/celestium_repair.json
+d93be4a947b91ab665e66863e0f197ae6724646e data/minecraft/tags/item/axes.json
+67591e7a548fc7eedfe4f985597b012886ee1a8d data/minecraft/tags/item/enchantable/armor.json
+b5464242cb1c1a32e539edc3c277ff13df3d1b7b data/minecraft/tags/item/enchantable/chest_armor.json
+d3152913a0a10e3426b703fe70d69337d6400597 data/minecraft/tags/item/enchantable/durability.json
+5cf562975649a7a108816d69efd23dc6af0c0375 data/minecraft/tags/item/enchantable/equippable.json
+dc67af5fbdbad62b921fad1b6da1ee594522c51a data/minecraft/tags/item/enchantable/foot_armor.json
+bd6e48dbf4d0bd82abd92eda96b754bf27752dfa data/minecraft/tags/item/enchantable/head_armor.json
+f0156a58588924fdfae883d63c9685a25c6ac137 data/minecraft/tags/item/enchantable/leg_armor.json
+5d996b227d507713ee2f18ce663bc8c9abf5b8e9 data/minecraft/tags/item/enchantable/lunge.json
+8baa928f9ede6b5b7c87fcf13a6972c7dbc22af1 data/minecraft/tags/item/enchantable/melee_weapon.json
+cc6cfda2df09bc280ce925b45acb295b8fdc60b2 data/minecraft/tags/item/enchantable/mining.json
+cc6cfda2df09bc280ce925b45acb295b8fdc60b2 data/minecraft/tags/item/enchantable/mining_loot.json
+4a43903d2075a01dd2f9d1ad2cf60a53c1e2acf9 data/minecraft/tags/item/enchantable/sharp_weapon.json
+9a0616adaa6c1f0d3a8d276768deee83e18eb31f data/minecraft/tags/item/enchantable/sweeping.json
+5d996b227d507713ee2f18ce663bc8c9abf5b8e9 data/minecraft/tags/item/enchantable/trident.json
+d3152913a0a10e3426b703fe70d69337d6400597 data/minecraft/tags/item/enchantable/vanishing.json
+8baa928f9ede6b5b7c87fcf13a6972c7dbc22af1 data/minecraft/tags/item/enchantable/weapon.json
+9ea3ec85bb7e957847a469f9becf38b9213f75d5 data/minecraft/tags/item/hoes.json
+2c5e7d3d1c355ef172ced2c22fa580a7dff37e54 data/minecraft/tags/item/pickaxes.json
+810ed5690a0141340d2ba778952c681177a9c6ff data/minecraft/tags/item/shovels.json
+5d996b227d507713ee2f18ce663bc8c9abf5b8e9 data/minecraft/tags/item/spears.json
+9a0616adaa6c1f0d3a8d276768deee83e18eb31f data/minecraft/tags/item/swords.json
