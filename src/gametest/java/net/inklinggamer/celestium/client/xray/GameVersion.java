@@ -2,6 +2,7 @@ package net.inklinggamer.celestium.client.xray;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -9,7 +10,9 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
@@ -29,6 +32,8 @@ public final class GameVersion {
     public static final EntityType<Pig> PIG = EntityTypes.PIG;
     public static final EntityType<Horse> HORSE = EntityTypes.HORSE;
     public static final EntityType<Warden> WARDEN = EntityTypes.WARDEN;
+
+    public static final EntityType<? extends net.minecraft.world.entity.Mob> ZOMBIE = EntityTypes.ZOMBIE;
 
     private GameVersion() {
     }
@@ -61,6 +66,19 @@ public final class GameVersion {
         client.gui.hud.extractRenderState(graphics, DeltaTracker.ONE);
     }
 
+    public static void clearToasts(Minecraft client) {
+        client.gui.toastManager().clear();
+    }
+
+    /** What the game sends again and again while a key is held. */
+    public static KeyEvent repeatedKey(int key) {
+        return new KeyEvent(key, 0, 0);
+    }
+
+    public static void onSound(Minecraft client, Consumer<SoundInstance> listener) {
+        client.getSoundManager().addListener((sound, events, range) -> listener.accept(sound));
+    }
+
     public static void visitText(Component component, TextVisitor visitor) {
         component.visit((style, text) -> {
             visitor.visit(style, text);
@@ -72,7 +90,7 @@ public final class GameVersion {
         world.getConnection().waitForChunksRender();
     }
 
-    static Path takeScreenshot(ClientGameTestContext context, String name) {
+    public static Path takeScreenshot(ClientGameTestContext context, String name) {
         return context.takeScreenshot(name);
     }
 

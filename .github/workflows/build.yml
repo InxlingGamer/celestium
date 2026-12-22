@@ -44,7 +44,12 @@ jobs:
           sudo apt-get install -y xvfb libgl1-mesa-dri libegl1 libegl-mesa0 libgles2
           # Since 26.3 the game opens its window through SDL, which finds no OpenGL on a virtual screen without EGL.
           export SDL_VIDEO_FORCE_EGL=1
-          xvfb-run -a -s '-screen 0 1280x1024x24' ./gradlew -Pmc=${{ matrix.minecraft }} runClientGameTest -PonlyTest=ReleaseBlocker,GameplayFixes,GameData,VisionOutline,NameStyle
+          # There is no sound card. Without this silent output the game plays no sounds at all, and the tests listen for some.
+          export ALSOFT_DRIVERS=null
+          # The tests take about 6 minutes. After 12 the game has probably frozen, so save the state of its threads.
+          bash .github/thread-dump.sh 720 build/thread-dumps > /dev/null 2>&1 &
+          trap "kill $! || true" EXIT
+          xvfb-run -a -s '-screen 0 1280x1024x24' ./gradlew -Pmc=${{ matrix.minecraft }} runClientGameTest -PonlyTest=ReleaseBlocker,GameplayFixes,GameData,ControlsAndAdvancements,ServerConfig,GearSafety,ShovelDrops,SlamHoeGlide,Customization,HudAndSettings,TreeFelling,VisionOutline,OreFilter,NameStyle
       - name: keep the pictures and logs of failed tests
         if: failure()
         uses: actions/upload-artifact@v4
@@ -54,6 +59,7 @@ jobs:
             build/**/clientGameTest/screenshots/
             build/**/clientGameTest/logs/
             build/**/clientGameTest/crash-reports/
+            build/thread-dumps/
       - name: capture build artifacts
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4

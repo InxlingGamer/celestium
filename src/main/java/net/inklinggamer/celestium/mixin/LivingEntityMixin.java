@@ -1,5 +1,6 @@
 package net.inklinggamer.celestium.mixin;
 
+import net.inklinggamer.celestium.item.CelestiumGear;
 import net.inklinggamer.celestium.item.ModItems;
 import net.inklinggamer.celestium.item.CelestiumSpearHelper;
 import net.inklinggamer.celestium.player.CelestiumBootsManager;
@@ -97,7 +98,7 @@ public abstract class LivingEntityMixin {
         }
 
         ItemStack boots = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET);
-        if (!boots.is(ModItems.CELESTIUM_BOOTS)) {
+        if (!CelestiumGear.isActive(boots, ModItems.CELESTIUM_BOOTS)) {
             return;
         }
 

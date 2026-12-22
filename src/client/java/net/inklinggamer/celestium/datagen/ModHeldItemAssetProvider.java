@@ -23,6 +23,9 @@ public class ModHeldItemAssetProvider implements DataProvider {
             )
     );
 
+    /** [1.3] Suffix of the dimmed model and texture shown while the item is dormant (break protection). */
+    private static final String DORMANT = "_dormant";
+
     private final FabricPackOutput output;
 
     public ModHeldItemAssetProvider(FabricPackOutput output) {
@@ -35,6 +38,8 @@ public class ModHeldItemAssetProvider implements DataProvider {
                 .flatMap(definition -> List.of(
                         DataProvider.saveStable(writer, createSimpleModel(definition.baseModelParent(), definition.baseTexture()), getModelPath(definition.itemName())),
                         DataProvider.saveStable(writer, createSimpleModel(definition.inHandModelParent(), definition.inHandTexture()), getModelPath(definition.inHandModelName())),
+                        DataProvider.saveStable(writer, createSimpleModel(definition.baseModelParent(), definition.baseTexture() + DORMANT), getModelPath(definition.itemName() + DORMANT)),
+                        DataProvider.saveStable(writer, createSimpleModel(definition.inHandModelParent(), definition.inHandTexture() + DORMANT), getModelPath(definition.inHandModelName() + DORMANT)),
                         DataProvider.saveStable(writer, createDisplayContextItemAsset(definition), getItemPath(definition.itemName()))
                 ).stream())
                 .toArray(CompletableFuture[]::new);
@@ -57,6 +62,12 @@ public class ModHeldItemAssetProvider implements DataProvider {
 
     private JsonObject createDisplayContextItemAsset(InHandItemDefinition definition) {
         JsonObject root = new JsonObject();
+        root.add("model", ModGearItemAssetProvider.whenDormant(createDisplayContextModel(definition, DORMANT), createDisplayContextModel(definition, "")));
+        root.addProperty("swap_animation_scale", definition.swapAnimationScale());
+        return root;
+    }
+
+    private JsonObject createDisplayContextModel(InHandItemDefinition definition, String suffix) {
         JsonObject model = new JsonObject();
         JsonArray cases = new JsonArray();
         JsonObject inventoryCase = new JsonObject();
@@ -65,7 +76,7 @@ public class ModHeldItemAssetProvider implements DataProvider {
         JsonObject fallback = new JsonObject();
 
         inventoryModel.addProperty("type", "minecraft:model");
-        inventoryModel.addProperty("model", getItemModelId(definition.itemName()));
+        inventoryModel.addProperty("model", getItemModelId(definition.itemName() + suffix));
         inventoryCase.add("model", inventoryModel);
 
         for (String context : INVENTORY_DISPLAY_CONTEXTS) {
@@ -75,16 +86,13 @@ public class ModHeldItemAssetProvider implements DataProvider {
         cases.add(inventoryCase);
 
         fallback.addProperty("type", "minecraft:model");
-        fallback.addProperty("model", getItemModelId(definition.inHandModelName()));
+        fallback.addProperty("model", getItemModelId(definition.inHandModelName() + suffix));
 
         model.addProperty("type", "minecraft:select");
         model.add("cases", cases);
         model.add("fallback", fallback);
         model.addProperty("property", "minecraft:display_context");
-
-        root.add("model", model);
-        root.addProperty("swap_animation_scale", definition.swapAnimationScale());
-        return root;
+        return model;
     }
 
     private String getItemModelId(String modelName) {

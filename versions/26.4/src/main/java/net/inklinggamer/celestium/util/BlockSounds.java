@@ -27,6 +27,10 @@ public record BlockSounds(BlockSoundSet set) {
         return this.set.stepSound().map(Holder::value).orElse(SILENT);
     }
 
+    public SoundEvent getPlaceSound() {
+        return this.set.placeSound().map(Holder::value).orElse(SILENT);
+    }
+
     public SoundEvent getBreakSound() {
         return this.set.breakSound().map(Holder::value).orElse(SILENT);
     }

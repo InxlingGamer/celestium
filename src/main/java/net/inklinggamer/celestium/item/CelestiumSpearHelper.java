@@ -23,11 +23,11 @@ public final class CelestiumSpearHelper {
     }
 
     public static boolean isCelestiumSpearEquipped(Player player) {
-        return isCelestiumSpear(player.getMainHandItem());
+        return CelestiumGear.isActive(player.getMainHandItem(), ModItems.CELESTIUM_SPEAR);
     }
 
     public static boolean isCelestiumSpearHeld(Player player) {
-        return isCelestiumSpear(player.getMainHandItem()) || isCelestiumSpear(player.getOffhandItem());
+        return isCelestiumSpearEquipped(player) || CelestiumGear.isActive(player.getOffhandItem(), ModItems.CELESTIUM_SPEAR);
     }
 
     public static void initializeSmithingResult(ItemStack stack, RegistryAccess registryManager) {

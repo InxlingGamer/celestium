@@ -1,0 +1,4 @@
+// 26.1.2	-999999999-01-01T00:00:00	Celestium Ascension/Tags for minecraft:worldgen/structure
+ea2d641d38f18e44797c05133e20ba3596f9a94c data/celestium/tags/worldgen/structure/slam_targets/minecraft/overworld.json
+10b1898acda29c4c4a22d0c8f51524c06baf697f data/celestium/tags/worldgen/structure/slam_targets/minecraft/the_nether.json
+9255f5bb041a060c7b38b753dda0b0b77bfdf7b0 data/celestium/tags/worldgen/structure/slam_targets_below_zero/minecraft/overworld.json

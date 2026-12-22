@@ -1,0 +1,32 @@
+{
+  "parent": "celestium:celestium/touch_grass",
+  "display": {
+    "icon": {
+      "id": "celestium:celestium_shovel"
+    },
+    "title": {
+      "translate": "advancements.celestium.celestium.x_marks_the_chamber.title",
+      "color": "light_purple"
+    },
+    "description": {
+      "translate": "advancements.celestium.celestium.x_marks_the_chamber.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "x_marks_the_chamber": {
+      "trigger": "celestium:action_performed",
+      "conditions": {
+        "action": "celestium:x_marks_the_chamber"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "x_marks_the_chamber"
+    ]
+  ]
+}

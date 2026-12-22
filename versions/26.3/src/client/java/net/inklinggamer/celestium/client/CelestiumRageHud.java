@@ -1,8 +1,10 @@
 package net.inklinggamer.celestium.client;
 
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.inklinggamer.celestium.item.CelestiumGear;
 import net.inklinggamer.celestium.item.ModItems;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
@@ -14,7 +16,10 @@ public final class CelestiumRageHud {
     private static final int MAX_RAGE_STACKS = 10;
     private static final Identifier BACKGROUND_TEXTURE = Identifier.withDefaultNamespace("boss_bar/red_background");
     private static final Identifier PROGRESS_TEXTURE = Identifier.withDefaultNamespace("boss_bar/red_progress");
+    private static final Identifier ICON_TEXTURE = Identifier.fromNamespaceAndPath("celestium", "hud/rage");
     private static final RenderPipeline RENDER_PIPELINE = RenderPipelines.GUI_TEXTURED;
+    private static final int NUMBER_COLOR = 0xFFFFD9D9;
+    private static final int NUMBER_OUTLINE_COLOR = 0xFF2B0000;
     private static final long MAX_STACK_PULSE_PERIOD_MS = 1050L;
     private static final int MAX_STACK_DARK_RED_RGB = 0x6E0000;
     private static final int MAX_STACK_LIGHT_RED_RGB = 0xFF8A8A;
@@ -46,6 +51,8 @@ public final class CelestiumRageHud {
 
         drawContext.blitSprite(RENDER_PIPELINE, BACKGROUND_TEXTURE, barX, barY, barWidth, LeftHotbarStatusBarLayout.BAR_HEIGHT);
 
+        drawContext.blitSprite(RENDER_PIPELINE, ICON_TEXTURE, layout.iconX(), layout.iconY(), LeftHotbarStatusBarLayout.ICON_SIZE, LeftHotbarStatusBarLayout.ICON_SIZE);
+
         int progressWidth = Mth.clamp((int) ((rageStacks / (float) MAX_RAGE_STACKS) * barWidth), 0, barWidth);
         if (progressWidth <= 0) {
             return;
@@ -55,12 +62,26 @@ public final class CelestiumRageHud {
         if (rageStacks == MAX_RAGE_STACKS) {
             renderMaxStackPulse(drawContext, barX, barY, progressWidth);
         }
+        renderStackNumber(drawContext, barX + barWidth / 2, barY - 1);
+    }
+
+    /** With a dark outline, like the game's experience level. */
+    private static void renderStackNumber(GuiGraphicsExtractor drawContext, int centerX, int y) {
+        Font font = Minecraft.getInstance().font;
+        String number = Integer.toString(rageStacks);
+        int x = centerX - font.width(number) / 2;
+        drawContext.text(font, number, x + 1, y, NUMBER_OUTLINE_COLOR, false);
+        drawContext.text(font, number, x - 1, y, NUMBER_OUTLINE_COLOR, false);
+        drawContext.text(font, number, x, y + 1, NUMBER_OUTLINE_COLOR, false);
+        drawContext.text(font, number, x, y - 1, NUMBER_OUTLINE_COLOR, false);
+        drawContext.text(font, number, x, y, NUMBER_COLOR, false);
     }
 
     private static boolean isVisible(Player player) {
         return player != null
                 && rageStacks > 0
-                && (player.getMainHandItem().is(ModItems.CELESTIUM_SWORD) || player.getMainHandItem().is(ModItems.CELESTIUM_AXE));
+                && (CelestiumGear.isActive(player.getMainHandItem(), ModItems.CELESTIUM_SWORD)
+                || CelestiumGear.isActive(player.getMainHandItem(), ModItems.CELESTIUM_AXE));
     }
 
     private static void renderMaxStackPulse(GuiGraphicsExtractor drawContext, int x, int y, int progressWidth) {

@@ -1,6 +1,14 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "celestium:item/celestium_pickaxe"
+    "type": "minecraft:condition",
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "celestium:item/celestium_pickaxe"
+    },
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "celestium:item/celestium_pickaxe_dormant"
+    },
+    "property": "minecraft:broken"
   }
 }

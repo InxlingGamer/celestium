@@ -95,7 +95,7 @@ public final class VisionOutlineClientGameTest implements FabricClientGameTest {
         context.waitTicks(10);
     }
 
-    private static List<String> shaderPacks() {
+    public static List<String> shaderPacks() {
         Path folder = FabricLoader.getInstance().getGameDir().resolve("shaderpacks");
         try (var files = Files.list(folder)) {
             return files.map(file -> file.getFileName().toString()).filter(name -> name.endsWith(".zip")).sorted().toList();

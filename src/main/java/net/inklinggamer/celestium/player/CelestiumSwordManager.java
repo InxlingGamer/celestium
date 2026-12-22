@@ -1,6 +1,8 @@
 package net.inklinggamer.celestium.player;
 
 import net.inklinggamer.celestium.Celestium;
+import net.inklinggamer.celestium.advancement.ModAdvancementActions;
+import net.inklinggamer.celestium.item.CelestiumGear;
 import net.inklinggamer.celestium.item.ModItems;
 import net.inklinggamer.celestium.network.SyncCelestiumRagePayload;
 import net.minecraft.resources.Identifier;
@@ -28,6 +30,8 @@ public final class CelestiumSwordManager {
 
     private static final Map<UUID, PlayerState> STATES = new HashMap<>();
     private static final Set<UUID> ACTIVE_ATTACKERS = new HashSet<>();
+    /** Players on the death screen whose rage was already reset, so the reset is sent once and not 20 times per second. */
+    private static final Set<UUID> RESET_WHILE_DEAD = new HashSet<>();
 
     private CelestiumSwordManager() {
     }
@@ -36,17 +40,22 @@ public final class CelestiumSwordManager {
     public static void clear() {
         STATES.clear();
         ACTIVE_ATTACKERS.clear();
+        RESET_WHILE_DEAD.clear();
     }
 
     public static void tickServer(MinecraftServer server) {
         STATES.entrySet().removeIf(entry -> server.getPlayerList().getPlayer(entry.getKey()) == null);
+        RESET_WHILE_DEAD.removeIf(uuid -> server.getPlayerList().getPlayer(uuid) == null);
     }
 
     public static void tickPlayer(ServerPlayer player) {
         if (!player.isAlive()) {
-            resetPlayerState(player);
+            if (RESET_WHILE_DEAD.add(player.getUUID())) {
+                resetPlayerState(player);
+            }
             return;
         }
+        RESET_WHILE_DEAD.remove(player.getUUID());
 
         PlayerState state = STATES.get(player.getUUID());
         if (state == null) {
@@ -64,12 +73,12 @@ public final class CelestiumSwordManager {
     }
 
     public static boolean isCelestiumSwordEquipped(Player player) {
-        return player.getItemBySlot(EquipmentSlot.MAINHAND).is(ModItems.CELESTIUM_SWORD);
+        return CelestiumGear.isActive(player.getItemBySlot(EquipmentSlot.MAINHAND), ModItems.CELESTIUM_SWORD);
     }
 
     public static boolean isCelestiumSwordHeldForXp(Player player) {
-        return player.getMainHandItem().is(ModItems.CELESTIUM_SWORD)
-                || player.getOffhandItem().is(ModItems.CELESTIUM_SWORD);
+        return CelestiumGear.isActive(player.getMainHandItem(), ModItems.CELESTIUM_SWORD)
+                || CelestiumGear.isActive(player.getOffhandItem(), ModItems.CELESTIUM_SWORD);
     }
 
     public static boolean isCelestiumRageWeaponEquipped(Player player) {
@@ -111,6 +120,10 @@ public final class CelestiumSwordManager {
         }
 
         state.rageExpirations.add(expiresAt);
+        CelestiumStatistics.add(player, CelestiumStatistics.Stat.RAGE_GAINED, 1);
+        if (state.rageExpirations.size() >= MAX_RAGE_STACKS) {
+            ModAdvancementActions.triggerSeeingRed(player);
+        }
         updateAttackSpeedModifier(player, state);
         syncRageStacks(player, state);
     }

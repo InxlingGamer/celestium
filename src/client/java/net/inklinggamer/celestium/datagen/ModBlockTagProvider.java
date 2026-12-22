@@ -8,6 +8,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import java.util.concurrent.CompletableFuture;
@@ -32,7 +33,38 @@ public class ModBlockTagProvider extends FabricTagsProvider.BlockTagsProvider {
         builder(BlockTags.INCORRECT_FOR_DIAMOND_TOOL)
                 .add(blockKey(ModBlocks.CELESTIUM_BLOCK));
 
-        builder(ModTags.Blocks.CELESTIUM_SHOVEL_AREA_MINEABLE)
+        addEarthBlocks(ModTags.Blocks.CELESTIUM_SHOVEL_AREA_MINEABLE);
+        addEarthBlocks(ModTags.Blocks.SHOVEL_BONUS_DROPS);
+
+        builder(ModTags.Blocks.TREE_TRUNKS)
+                .forceAddTag(BlockTags.LOGS)
+                .add(blockKey(Blocks.MUSHROOM_STEM));
+
+        builder(ModTags.Blocks.TREE_CROWNS)
+                .forceAddTag(BlockTags.LEAVES)
+                .forceAddTag(BlockTags.WART_BLOCKS)
+                .add(blockKey(Blocks.SHROOMLIGHT))
+                .add(blockKey(Blocks.RED_MUSHROOM_BLOCK))
+                .add(blockKey(Blocks.BROWN_MUSHROOM_BLOCK));
+
+        builder(ModTags.Blocks.CELESTIUM_HOE_SUPPORTED_CROPS)
+                .add(blockKey(Blocks.WHEAT))
+                .add(blockKey(Blocks.CARROTS))
+                .add(blockKey(Blocks.POTATOES))
+                .add(blockKey(Blocks.BEETROOTS))
+                .add(blockKey(Blocks.NETHER_WART))
+                .add(blockKey(Blocks.TORCHFLOWER_CROP))
+                .add(blockKey(Blocks.TORCHFLOWER))
+                .add(blockKey(Blocks.PITCHER_CROP))
+                .add(blockKey(Blocks.COCOA))
+                .add(blockKey(Blocks.SWEET_BERRY_BUSH))
+                .add(blockKey(Blocks.MELON_STEM))
+                .add(blockKey(Blocks.PUMPKIN_STEM))
+                .forceAddTag(BlockTags.CROPS);
+    }
+
+    private void addEarthBlocks(TagKey<Block> tag) {
+        builder(tag)
                 .add(blockKey(Blocks.DIRT))
                 .add(blockKey(Blocks.GRASS_BLOCK))
                 .add(blockKey(Blocks.COARSE_DIRT))
@@ -47,13 +79,6 @@ public class ModBlockTagProvider extends FabricTagsProvider.BlockTagsProvider {
                 .add(blockKey(Blocks.GRAVEL))
                 .add(blockKey(Blocks.SOUL_SAND))
                 .add(blockKey(Blocks.SOUL_SOIL));
-
-        builder(ModTags.Blocks.CELESTIUM_HOE_SUPPORTED_CROPS)
-                .add(blockKey(Blocks.WHEAT))
-                .add(blockKey(Blocks.CARROTS))
-                .add(blockKey(Blocks.POTATOES))
-                .add(blockKey(Blocks.BEETROOTS))
-                .add(blockKey(Blocks.NETHER_WART));
     }
 
     private static ResourceKey<Block> blockKey(Block block) {

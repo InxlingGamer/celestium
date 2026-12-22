@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -16,7 +17,9 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.network.chat.Component;
@@ -35,6 +38,8 @@ public final class GameVersion {
     public static final EntityType<Pig> PIG = EntityType.PIG;
     public static final EntityType<Horse> HORSE = EntityType.HORSE;
     public static final EntityType<Warden> WARDEN = EntityType.WARDEN;
+
+    public static final EntityType<? extends net.minecraft.world.entity.Mob> ZOMBIE = EntityType.ZOMBIE;
 
     private GameVersion() {
     }
@@ -67,6 +72,19 @@ public final class GameVersion {
         client.gui.extractRenderState(graphics, DeltaTracker.ONE);
     }
 
+    public static void clearToasts(Minecraft client) {
+        client.getToastManager().clear();
+    }
+
+    /** What the game sends again and again while a key is held. */
+    public static KeyEvent repeatedKey(int key) {
+        return new KeyEvent(key, 0, 0);
+    }
+
+    public static void onSound(Minecraft client, Consumer<SoundInstance> listener) {
+        client.getSoundManager().addListener((sound, events, range) -> listener.accept(sound));
+    }
+
     public static void visitText(Component component, TextVisitor visitor) {
         component.visit((style, text) -> {
             visitor.visit(style, text);
@@ -79,7 +97,7 @@ public final class GameVersion {
     }
 
     /** With Sodium, the extra frame that the test tool draws for its pictures crashes on 26.1. The game's own F2 key draws none. */
-    static Path takeScreenshot(ClientGameTestContext context, String name) {
+    public static Path takeScreenshot(ClientGameTestContext context, String name) {
         if (!FabricLoader.getInstance().isModLoaded("sodium")) {
             return context.takeScreenshot(name);
         }
@@ -92,6 +110,8 @@ public final class GameVersion {
             added.removeAll(before);
             if (!added.isEmpty()) {
                 context.waitTicks(10);
+                // The message about the saved picture stays visible even with hidden chat, and would be part of the next pictures.
+                context.runOnClient(client -> client.gui.getChat().clearMessages(false));
                 return added.iterator().next();
             }
         }

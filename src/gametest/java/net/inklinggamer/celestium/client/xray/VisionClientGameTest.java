@@ -117,7 +117,7 @@ public final class VisionClientGameTest implements FabricClientGameTest {
     }
     private static void configureIris(boolean enabled) { useShaderPack(enabled ? "ComplementaryReimagined_r5.9.3.zip" : null); }
     /** Loads a shader pack through Iris, or turns shaders off when the name is null. */
-    static void useShaderPack(String pack) {
+    public static void useShaderPack(String pack) {
         try {
         Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
         Object config = iris.getMethod("getIrisConfig").invoke(null);

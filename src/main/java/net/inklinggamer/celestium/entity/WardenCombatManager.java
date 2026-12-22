@@ -1,6 +1,7 @@
 package net.inklinggamer.celestium.entity;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -27,7 +28,7 @@ public final class WardenCombatManager {
     }
 
     public static void onResolvedMaceHit(ServerPlayer player, ItemStack weaponStack, boolean wardenTarget, float damageDealt) {
-        if (!wardenTarget || player.hasInfiniteMaterials() || damageDealt <= 0.0F || weaponStack.isEmpty() || !weaponStack.is(Items.MACE) || !weaponStack.isDamageableItem()) {
+        if (!wardenTarget || !CelestiumSettings.server().wardenChanges() || player.hasInfiniteMaterials() || damageDealt <= 0.0F || weaponStack.isEmpty() || !weaponStack.is(Items.MACE) || !weaponStack.isDamageableItem()) {
             return;
         }
 
@@ -76,6 +77,7 @@ public final class WardenCombatManager {
 
     private static boolean allowWardenDamage(LivingEntity entity, DamageSource source, float amount) {
         if (!(entity instanceof Warden warden)
+                || !CelestiumSettings.server().wardenChanges()
                 || !shouldBlockProjectileDamage(warden.getHealth(), warden.getMaxHealth(), amount, source.getDirectEntity() instanceof Projectile)) {
             return true;
         }

@@ -20,6 +20,8 @@ public final class CelestiumXrayRenderer {
     private static final RenderType VISION_LINES = RenderType.create("celestium_vision_lines",
             RenderSetup.nonOitBuilder(PIPELINE).createRenderSetup());
     static RenderPipeline pipeline() { return PIPELINE; }
+    /** Lines that show through blocks, also with shader packs. */
+    public static RenderType lines() { return VISION_LINES; }
     private CelestiumXrayRenderer() {}
 
     static void render(LevelSubmitContext context, List<VisionBatch> batches) {

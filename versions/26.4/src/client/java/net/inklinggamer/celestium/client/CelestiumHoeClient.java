@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
 import net.inklinggamer.celestium.item.CelestiumHoeHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,7 @@ public final class CelestiumHoeClient {
 
     private static void updateOutline(Minecraft client) {
         outlinePositions.clear();
-        if (client.player == null || client.level == null || !CelestiumHoeHelper.isCelestiumHoe(client.player.getMainHandItem())) {
+        if (client.player == null || client.level == null || !CelestiumHoeHelper.isActiveHoe(client.player.getMainHandItem())) {
             return;
         }
 
@@ -37,6 +38,12 @@ public final class CelestiumHoeClient {
             return;
         }
 
-        outlinePositions.addAll(CelestiumHoeHelper.getHarvestTargets(hitResult.getBlockPos(), client.level::getBlockState));
+        for (BlockPos pos : CelestiumHoeHelper.getHarvestTargets(client.level, hitResult.getBlockPos())) {
+            outlinePositions.add(pos);
+            if (client.level.getBlockState(pos).is(Blocks.PITCHER_CROP)
+                    && CelestiumHoeHelper.isUpperPitcher(client.level.getBlockState(pos.above()))) {
+                outlinePositions.add(pos.above());
+            }
+        }
     }
 }

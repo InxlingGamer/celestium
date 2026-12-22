@@ -1,5 +1,6 @@
 package net.inklinggamer.celestium.client;
 
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
@@ -10,6 +11,7 @@ import net.inklinggamer.celestium.client.xray.GameVersion;
 import net.inklinggamer.celestium.entity.WardenBossBarManager;
 import net.inklinggamer.celestium.item.CelestiumPickaxeHelper;
 import net.inklinggamer.celestium.item.CelestiumShovelHelper;
+import net.inklinggamer.celestium.item.CelestiumGear;
 import net.inklinggamer.celestium.item.ModItems;
 import net.inklinggamer.celestium.migration.LegacyContentBridge;
 import net.inklinggamer.celestium.player.CelestiumBootsManager;
@@ -119,6 +121,7 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
             step("usable blocks", this::checkUsableBlocks);
             step("double jump", this::checkDoubleJump);
             step("ground slam", this::checkGroundSlam);
+            step("symbiote", this::checkSymbiote);
             step("flight", this::checkFlight);
             step("melee effects", this::checkMeleeEffects);
             step("armor swap", this::checkArmorSwap);
@@ -145,21 +148,22 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
         context.waitTicks(2);
         onServer((player, level) -> {
             expect("scene: ores", 5, count(level, 1, 80, 3, 5, 80, 3, Blocks.DIAMOND_ORE));
-            player.setItemSlot(EquipmentSlot.MAINHAND, almostBroken(ModItems.CELESTIUM_PICKAXE));
+            // [1.3] Break protection: the tools no longer break, they go dormant at one point left, and the rest stops there too.
+            player.setItemSlot(EquipmentSlot.MAINHAND, usesLeft(ModItems.CELESTIUM_PICKAXE, 1));
             player.gameMode.destroyBlock(new BlockPos(1, 80, 3));
-            check("scene: the pickaxe broke", player.getMainHandItem().isEmpty());
-            expect("ores stay in the world after the pickaxe breaks", 4, count(level, 1, 80, 3, 5, 80, 3, Blocks.DIAMOND_ORE));
-            expect("the broken ore dropped its diamond", 1, dropped(level, Items.DIAMOND));
+            check("scene: the pickaxe went dormant", CelestiumGear.isDormant(player.getMainHandItem()));
+            expect("ores stay in the world after the pickaxe goes dormant", 4, count(level, 1, 80, 3, 5, 80, 3, Blocks.DIAMOND_ORE));
+            expect("the last ore dropped its diamond", 1, dropped(level, Items.DIAMOND));
 
-            ItemStack shovel = almostBroken(ModItems.CELESTIUM_SHOVEL);
+            ItemStack shovel = usesLeft(ModItems.CELESTIUM_SHOVEL, 1);
             CelestiumShovelHelper.toggleAreaMining(shovel);
             player.setItemSlot(EquipmentSlot.MAINHAND, shovel);
             CelestiumShovelManager.beginMiningSelection(player, new BlockPos(-5, 79, 3), Direction.UP);
-            // The center goes first, so give it one more use: the shovel must break on an extra block.
-            shovel.setDamageValue(shovel.getMaxDamage() - 2);
+            // The center goes first, so give it one more use: the shovel must go dormant on an extra block.
+            shovel.setDamageValue(shovel.getMaxDamage() - 3);
             player.gameMode.destroyBlock(new BlockPos(-5, 79, 3));
-            check("scene: the shovel broke", player.getMainHandItem().isEmpty());
-            expect("clay stays in the world after the shovel breaks", 7, count(level, -6, 79, 2, -4, 79, 4, Blocks.CLAY));
+            check("scene: the shovel went dormant", CelestiumGear.isDormant(player.getMainHandItem()));
+            expect("clay stays in the world after the shovel goes dormant", 7, count(level, -6, 79, 2, -4, 79, 4, Blocks.CLAY));
         });
         run("kill @e[type=item]", "fill 1 80 3 5 80 3 air", "fill -6 79 2 -4 79 4 stone");
     }
@@ -293,6 +297,45 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
         run("fill -2 79 -2 2 79 2 dirt", "tp @p 0.5 80 0.5 0 90");
         equip("weapon", "celestium:celestium_shovel");
         context.waitTicks(10);
+        expect("the first slam is ready at once", 0, slamCooldown());
+        slam();
+        onServer((player, level) -> expect("holding the button past the landing does not dig the ground away", 25, count(level, -2, 79, -2, 2, 79, 2, Blocks.DIRT)));
+        int afterSlam = slamCooldown();
+        check("a slam starts the cooldown (" + afterSlam + " ticks left)", afterSlam > 540 && afterSlam < 600);
+
+        equip("weapon", "air");
+        equip("weapon", "celestium:celestium_shovel");
+        check("another shovel has the same cooldown", slamCooldown() > 500);
+        context.runOnClient(client -> GameVersion.setOverlayMessage(client, Component.empty()));
+        int before = slamCooldown();
+        slam();
+        int after = slamCooldown();
+        String message = context.computeOnClient(client -> ((Component) read(GameVersion.hud(client).getClass(), GameVersion.hud(client), "overlayMessageString")).getString());
+        check("a slam that is too early does not start (" + before + ", then " + after + " ticks left)", after > 0 && after < before);
+        int shown = message.matches(".*Ground Slam.* \\S*\\d+ s") ? Integer.parseInt(message.replaceAll("§.", "").replaceAll("\\D", "")) : -1;
+        check("it shows the seconds left: " + message, shown * 20 >= after && shown * 20 < before + 20);
+        onServer((player, level) -> expect("a slam that is too early does not dig", 25, count(level, -2, 79, -2, 2, 79, 2, Blocks.DIRT)));
+
+        run("kill @p");
+        context.waitTicks(20);
+        check("the cooldown is kept after dying", slamCooldown() > 0);
+        run("tp @p 0.5 80 0.5 0 90");
+        setLastSlam(600);
+        context.waitTicks(10);
+        expect("the cooldown ends", 0, slamCooldown());
+        slam();
+        check("then the slam works again", slamCooldown() > 540);
+
+        context.getInput().holdKeyFor(options -> options.keyAttack, 20);
+        context.waitTicks(5);
+        onServer((player, level) -> check("digging works again after the slam", count(level, -2, 79, -2, 2, 79, 2, Blocks.DIRT) < 25));
+        run("fill -2 79 -2 2 79 2 stone", "tp @p 0.5 80 0.5 0 0", "kill @e[type=item]");
+        equip("weapon", "air");
+        context.waitTicks(5);
+    }
+
+    /** Jumps, sneaks, attacks, and keeps holding the button for half a second after landing. */
+    private void slam() {
         context.getInput().holdKeyFor(options -> options.keyJump, 2);
         context.getInput().holdKey(options -> options.keyShift);
         context.waitTicks(2);
@@ -300,15 +343,54 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
         context.waitTicks(2);
         check("scene: the slam is armed", context.computeOnClient(client -> (boolean) read(CelestiumShovelClient.class, null, "slamArmHeld")));
         context.waitFor(client -> client.player.onGround());
+        context.waitTicks(10);
         context.getInput().releaseKey(options -> options.keyAttack);
         context.getInput().releaseKey(options -> options.keyShift);
-        onServer((player, level) -> expect("holding the button until the landing does not dig the ground away", 25, count(level, -2, 79, -2, 2, 79, 2, Blocks.DIRT)));
-        context.getInput().holdKeyFor(options -> options.keyAttack, 20);
-        context.waitTicks(5);
-        onServer((player, level) -> check("digging works again after the slam", count(level, -2, 79, -2, 2, 79, 2, Blocks.DIRT) < 25));
-        run("fill -2 79 -2 2 79 2 stone", "tp @p 0.5 80 0.5 0 0", "kill @e[type=item]");
-        equip("weapon", "air");
-        context.waitTicks(5);
+        context.waitTicks(3);
+    }
+
+    private int slamCooldown() {
+        return server.computeOnServer(minecraft -> CelestiumShovelManager.getSlamCooldown(player(minecraft)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private void setLastSlam(long ticksAgo) {
+        onServer((player, level) -> player.setAttached((AttachmentType<Long>) read(CelestiumShovelManager.class, null, "LAST_SLAM"), level.getGameTime() - ticksAgo));
+    }
+
+    /** The Sculk Symbiote works in the hotbar and the offhand, and sleeps in the rest of the inventory. */
+    private void checkSymbiote() {
+        for (String slot : List.of("hotbar.0", "hotbar.8", "weapon.offhand", "inventory.0", "inventory.26")) {
+            boolean awake = !slot.startsWith("inventory");
+            for (int xp : new int[] {100, 0}) {
+                run("effect clear @p", "xp set @p 0 levels", "xp set @p 0 points");
+                onServer((player, level) -> {
+                    player.setHealth(player.getMaxHealth());
+                    player.totalExperience = 0;
+                    player.giveExperiencePoints(xp);
+                });
+                run("item replace entity @p " + slot + " with celestium:skulk_venom");
+                context.waitTicks(50);
+                onServer((player, level) -> {
+                    String scene = "the symbiote in " + slot + " with " + xp + " XP ";
+                    check("scene: " + scene + "is there", player.getInventory().contains(new ItemStack(ModItems.SKULK_VENOM)));
+                    boolean buffs = player.hasEffect(MobEffects.STRENGTH) && player.hasEffect(MobEffects.HASTE) && player.hasEffect(MobEffects.SPEED);
+                    boolean anyBuff = player.hasEffect(MobEffects.STRENGTH) || player.hasEffect(MobEffects.HASTE) || player.hasEffect(MobEffects.SPEED);
+                    boolean wither = player.hasEffect(MobEffects.WITHER);
+                    int paid = xp - player.totalExperience;
+                    if (awake && xp > 0) {
+                        check(scene + "gives its buffs and takes XP (" + paid + ")", buffs && !wither && paid >= 4 && paid <= 6);
+                    } else if (awake) {
+                        check(scene + "gives Wither", wither && !anyBuff);
+                    } else {
+                        check(scene + "sleeps (" + paid + " XP taken)", !anyBuff && !wither && paid == 0);
+                    }
+                });
+                run("item replace entity @p " + slot + " with air");
+            }
+        }
+        run("effect clear @p");
+        onServer((player, level) -> player.setHealth(player.getMaxHealth()));
     }
 
     private void checkFlight() {
@@ -429,7 +511,8 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
         onServer((player, level) -> {
             AbstractHorse horse = horse(level);
             expect("the horse armor doubles health", 40, (int) horse.getMaxHealth());
-            check("putting the horse armor on does not heal (" + horse.getHealth() + ")", horse.getHealth() <= 20.0F);
+            // Horses heal a little on their own, at random.
+            check("putting the horse armor on does not heal (" + horse.getHealth() + ")", horse.getHealth() <= 22.0F);
         });
     }
 
@@ -500,13 +583,13 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
         equip("weapon", "celestium:celestium_sword");
         onServer((player, level) -> {
             double before = player.getAttributeValue(Attributes.ATTACK_DAMAGE);
-            ItemStack hoe = almostBroken(ModItems.CELESTIUM_HOE);
+            ItemStack hoe = usesLeft(ModItems.CELESTIUM_HOE, 1);
             player.setItemSlot(EquipmentSlot.OFFHAND, hoe);
             BlockPos crop = new BlockPos(2, 80, 2);
             player.gameMode.useItemOn(player, level, hoe, InteractionHand.OFF_HAND,
                     new BlockHitResult(Vec3.atCenterOf(crop), Direction.UP, crop, false));
-            check("scene: the offhand hoe broke", player.getOffhandItem().isEmpty());
-            expect("the sword keeps its damage when an offhand hoe breaks", (int) before, (int) player.getAttributeValue(Attributes.ATTACK_DAMAGE));
+            check("scene: the offhand hoe went dormant", CelestiumGear.isDormant(player.getOffhandItem()));
+            expect("the sword keeps its damage when an offhand hoe goes dormant", (int) before, (int) player.getAttributeValue(Attributes.ATTACK_DAMAGE));
         });
         run("kill @e[type=item]", "setblock 2 80 2 air", "setblock 2 79 2 stone");
     }
@@ -590,6 +673,7 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
             stunnedPig = pig.getUUID();
             stuns().put(stunnedPig, level.getServer().getTickCount() + 100);
         });
+        setLastSlam(100);
         context.waitTicks(5);
         context.runOnClient(client -> {
             Mob pig = null;
@@ -607,6 +691,8 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
     }
 
     private void checkReopenedWorld() {
+        int cooldown = slamCooldown();
+        check("the slam cooldown is kept after rejoining (" + cooldown + " ticks left)", cooldown > 300 && cooldown < 500);
         context.waitTicks(150);
         onServer((player, level) -> {
             Entity pig = level.getEntity(stunnedPig);
@@ -705,6 +791,13 @@ public final class GameplayFixesClientGameTest implements FabricClientGameTest {
 
     private static Arrow arrow(ServerLevel level, LivingEntity shooter) {
         return new Arrow(level, shooter, new ItemStack(Items.ARROW), new ItemStack(Items.BOW));
+    }
+
+    /** [1.3] Celestium tools stop one point before breaking: this many uses until they are dormant. */
+    private static ItemStack usesLeft(Item item, int uses) {
+        ItemStack stack = new ItemStack(item);
+        stack.setDamageValue(stack.getMaxDamage() - 1 - uses);
+        return stack;
     }
 
     private static ItemStack almostBroken(Item item) {

@@ -69,6 +69,12 @@ loom {
 	}
 }
 
+// Only the client compiler sees the stubs. Mod Menu supplies its API at runtime.
+sourceSets.create("modmenuStubs") {
+	compileClasspath = sourceSets.client.compileClasspath
+}
+sourceSets.client.compileClasspath += sourceSets.modmenuStubs.output
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -141,6 +147,14 @@ tasks.register("runCelestiumShovelTests", JavaExec) {
 	dependsOn(tasks.named("testClasses"))
 }
 
+tasks.register("runCelestiumPlacedEarthTests", JavaExec) {
+	group = "verification"
+	description = "Runs the self-contained placed earth tracking tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.world.CelestiumPlacedEarthStateTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
 sourceSets.test.runtimeClasspath += sourceSets.client.output
 
 tasks.register("runCelestiumPickaxeTests", JavaExec) {
@@ -196,6 +210,14 @@ tasks.register("runCelestiumIrisCompatTests", JavaExec) {
 	description = "Runs the self-contained Celestium Iris compatibility tests."
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = "net.inklinggamer.celestium.client.CelestiumFroglightIrisCompatTest"
+	dependsOn(tasks.named("testClasses"))
+}
+
+tasks.register("runCelestiumSlamTargetTests", JavaExec) {
+	group = "verification"
+	description = "Runs the Ground Slam target tests."
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = "net.inklinggamer.celestium.player.CelestiumSlamTargetTest"
 	dependsOn(tasks.named("testClasses"))
 }
 
@@ -268,6 +290,8 @@ tasks.named("test") {
 	dependsOn(tasks.named("runCelestiumHoeTests"))
 	dependsOn(tasks.named("runCelestiumPickaxeTests"))
 	dependsOn(tasks.named("runCelestiumShovelTests"))
+	dependsOn(tasks.named("runCelestiumSlamTargetTests"))
+	dependsOn(tasks.named("runCelestiumPlacedEarthTests"))
 	dependsOn(tasks.named("runCelestiumLeggingsTests"))
 	dependsOn(tasks.named("runCelestiumHorseArmorTests"))
 	dependsOn(tasks.named("runCelestiumBootsTests"))
@@ -386,6 +410,29 @@ tasks.register("runCelestiumVisionTests", JavaExec) {
     dependsOn(tasks.named("testClasses"), tasks.named("clientClasses"))
 }
 tasks.named("test") { dependsOn(tasks.named("runCelestiumVisionTests")) }
+tasks.register("runCelestiumServerConfigTests", JavaExec) {
+    group = "verification"
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "net.inklinggamer.celestium.config.CelestiumServerConfigTest"
+    dependsOn(tasks.named("testClasses"))
+}
+tasks.named("test") { dependsOn(tasks.named("runCelestiumServerConfigTests")) }
+tasks.register("runSyncCelestiumSettingsPayloadTests", JavaExec) {
+    group = "verification"
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = "net.inklinggamer.celestium.network.SyncCelestiumSettingsPayloadTest"
+    dependsOn(tasks.named("testClasses"))
+}
+tasks.named("test") { dependsOn(tasks.named("runSyncCelestiumSettingsPayloadTests")) }
+["LeftHotbarStatusBarLayout", "CelestiumVeinPreview", "xray.CelestiumOrePalette"].each { name ->
+    tasks.register("run${name.tokenize('.').last()}Tests", JavaExec) {
+        group = "verification"
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = "net.inklinggamer.celestium.client.${name}Test"
+        dependsOn(tasks.named("testClasses"), tasks.named("clientClasses"))
+    }
+    tasks.named("test") { dependsOn(tasks.named("run${name.tokenize('.').last()}Tests")) }
+}
 
 // Test mod and screenshots are excluded from the production artifact.
 fabricApi {
@@ -452,6 +499,13 @@ tasks.named("processGametestResources") {
     }
 }
 tasks.named("runClientGameTest") {
+    if (providers.gradleProperty("modMenuJar").isPresent()) {
+        classpath files(providers.gradleProperty("modMenuJar").get())
+    }
+    // Other mods for compatibility tests, separated by ";", for example tree felling mods: -PextraModJars=a.jar;b.jar
+    if (providers.gradleProperty("extraModJars").isPresent()) {
+        classpath files(providers.gradleProperty("extraModJars").get().split(";"))
+    }
     if (providers.gradleProperty("easyAnvilsReproduce").isPresent()) {
         jvmArgs "-Dcelestium.easyAnvilsReproduce=true"
     }

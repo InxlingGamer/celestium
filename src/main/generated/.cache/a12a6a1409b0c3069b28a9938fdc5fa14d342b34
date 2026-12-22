@@ -1,4 +1,6 @@
 // 26.2	-999999999-01-01T00:00:00	Celestium Ascension/Celestium Held Item Assets
-e25d9abedf3981e232fcdcf4ef4e500d06bb22e4 assets/celestium/items/celestium_spear.json
+ba47f7a1d8f8f46d5ab85d7a1d5fb120dc5339cc assets/celestium/items/celestium_spear.json
 e2b529900eb091f770aad8401ec6d9b96f5efa29 assets/celestium/models/item/celestium_spear.json
+7416cd4c4fa7853806aee56351fd2c76ef255c1f assets/celestium/models/item/celestium_spear_dormant.json
 9ba892d4bee86dca3f0dd196e8f64999d4028b01 assets/celestium/models/item/celestium_spear_in_hand.json
+f3ddec297b7f46f8157885c2c1dd34a7e0e859d5 assets/celestium/models/item/celestium_spear_in_hand_dormant.json

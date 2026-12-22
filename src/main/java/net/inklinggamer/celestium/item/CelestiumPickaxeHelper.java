@@ -1,6 +1,7 @@
 package net.inklinggamer.celestium.item;
 
 import net.fabricmc.fabric.api.tag.convention.v2.ConventionalBlockTags;
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
@@ -50,7 +51,6 @@ public final class CelestiumPickaxeHelper {
     public static final int EFFICIENCY_LEVEL = 10;
     public static final int UNBREAKING_LEVEL = 5;
     public static final int FORTUNE_LEVEL = 5;
-    public static final int MAX_VEIN_BLOCKS = 128;
     private static final List<OreFamily> VEIN_ORE_FAMILIES = List.of(
             new OreFamily("ores/iron", ConventionalBlockTags.IRON_ORES),
             new OreFamily("ores/gold", ConventionalBlockTags.GOLD_ORES),
@@ -69,6 +69,10 @@ public final class CelestiumPickaxeHelper {
 
     public static boolean isCelestiumPickaxe(ItemStack stack) {
         return stack.is(ModItems.CELESTIUM_PICKAXE);
+    }
+
+    public static boolean isActivePickaxe(ItemStack stack) {
+        return CelestiumGear.isActive(stack, ModItems.CELESTIUM_PICKAXE);
     }
 
     public static boolean isAreaMiningEnabled(ItemStack stack) {
@@ -214,7 +218,8 @@ public final class CelestiumPickaxeHelper {
             GameType gameMode,
             ItemStack breakingTool
     ) {
-        if (!canVeinMineOre(player, world, centerPos, centerState, gameMode, breakingTool)) {
+        CelestiumSettings settings = CelestiumSettings.of(world);
+        if (!settings.veinMining() || !canVeinMineOre(player, world, centerPos, centerState, gameMode, breakingTool)) {
             return List.of();
         }
 
@@ -223,7 +228,7 @@ public final class CelestiumPickaxeHelper {
         Set<BlockPos> visited = new HashSet<>();
         frontier.add(centerPos.immutable());
 
-        while (!frontier.isEmpty() && positions.size() < MAX_VEIN_BLOCKS) {
+        while (!frontier.isEmpty() && positions.size() < settings.veinMiningLimit()) {
             BlockPos current = frontier.removeFirst();
             BlockPos immutableCurrent = current.immutable();
             if (!visited.add(immutableCurrent)) {
@@ -411,7 +416,7 @@ public final class CelestiumPickaxeHelper {
             GameType gameMode,
             ItemStack breakingTool
     ) {
-        if (!isCelestiumPickaxe(breakingTool) || player.blockActionRestricted(world, pos, gameMode)) {
+        if (!isActivePickaxe(breakingTool) || player.blockActionRestricted(world, pos, gameMode)) {
             return false;
         }
 

@@ -1,5 +1,6 @@
 package net.inklinggamer.celestium.item;
 
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.inklinggamer.celestium.advancement.ModAdvancementActions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -7,6 +8,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -19,8 +21,13 @@ public class SkulkVenomItem extends Item {
 
     @Override
     public void inventoryTick(ItemStack stack, ServerLevel world, Entity entity, EquipmentSlot slot) {
+        // It acts once per second, so the hotbar is searched only then.
+        if (world.getGameTime() % 20 != 0 || !CelestiumSettings.server().sculkSymbiote()) {
+            return;
+        }
+
         // We only want this to affect players, not zombies that happen to pick it up
-        if (!(entity instanceof Player player)) {
+        if (!(entity instanceof Player player) || !isAwake(player, stack, slot)) {
             return;
         }
 
@@ -49,5 +56,19 @@ public class SkulkVenomItem extends Item {
                 player.addEffect(new MobEffectInstance(MobEffects.WITHER, 40, 1, false, false, true));
             }
         }
+    }
+
+    /** It sleeps everywhere except in the hotbar and the offhand. Minecraft names only the slots that are held or worn. */
+    private static boolean isAwake(Player player, ItemStack stack, EquipmentSlot slot) {
+        if (slot != null) {
+            return slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND;
+        }
+
+        for (int hotbarSlot = 0; hotbarSlot < Inventory.getSelectionSize(); hotbarSlot++) {
+            if (player.getInventory().getItem(hotbarSlot) == stack) {
+                return true;
+            }
+        }
+        return false;
     }
 }

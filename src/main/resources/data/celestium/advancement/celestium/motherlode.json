@@ -1,0 +1,32 @@
+{
+  "parent": "celestium:celestium/fully_ascended",
+  "display": {
+    "icon": {
+      "id": "celestium:celestium_pickaxe"
+    },
+    "title": {
+      "translate": "advancements.celestium.celestium.motherlode.title",
+      "color": "light_purple"
+    },
+    "description": {
+      "translate": "advancements.celestium.celestium.motherlode.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "motherlode": {
+      "trigger": "celestium:action_performed",
+      "conditions": {
+        "action": "celestium:motherlode"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "motherlode"
+    ]
+  ]
+}

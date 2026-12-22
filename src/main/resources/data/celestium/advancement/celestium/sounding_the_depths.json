@@ -1,0 +1,32 @@
+{
+  "parent": "celestium:celestium/x_marks_the_chamber",
+  "display": {
+    "icon": {
+      "id": "minecraft:echo_shard"
+    },
+    "title": {
+      "translate": "advancements.celestium.celestium.sounding_the_depths.title",
+      "color": "light_purple"
+    },
+    "description": {
+      "translate": "advancements.celestium.celestium.sounding_the_depths.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "sounding_the_depths": {
+      "trigger": "celestium:action_performed",
+      "conditions": {
+        "action": "celestium:sounding_the_depths"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "sounding_the_depths"
+    ]
+  ]
+}

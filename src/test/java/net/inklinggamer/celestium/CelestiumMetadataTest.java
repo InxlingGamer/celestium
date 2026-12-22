@@ -1,11 +1,15 @@
 package net.inklinggamer.celestium;
 
+import com.google.gson.JsonParser;
 import net.inklinggamer.celestium.network.ArmCelestiumShovelSlamPayload;
 import net.inklinggamer.celestium.network.OpenCelestiumCraftingPayload;
 import net.inklinggamer.celestium.network.ReturnToInventoryPayload;
+import net.inklinggamer.celestium.network.BoostCelestiumGlidePayload;
 import net.inklinggamer.celestium.network.SyncCelestiumRagePayload;
+import net.inklinggamer.celestium.network.SyncCelestiumSlamCooldownPayload;
 import net.inklinggamer.celestium.network.SyncCelestiumSpearStunCooldownPayload;
 import net.inklinggamer.celestium.network.SyncCelestiumThrustCooldownPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumSlamTargetPayload;
 import net.inklinggamer.celestium.network.SyncCelestiumTrialChamberMarkerPayload;
 import net.inklinggamer.celestium.network.SyncCelestiumWallClimbInputPayload;
 import net.inklinggamer.celestium.network.SyncCelestiumWallClimbStatePayload;
@@ -38,6 +42,7 @@ public final class CelestiumMetadataTest {
         assertCanonicalRegistryIds();
         assertCanonicalPacketIds();
         assertGeneratedNamespaceIntegrity();
+        assertGeneratedToolTags();
     }
 
     private static void assertCanonicalRegistryIds() throws IllegalAccessException {
@@ -68,8 +73,11 @@ public final class CelestiumMetadataTest {
                 OpenCelestiumCraftingPayload.ID,
                 ReturnToInventoryPayload.ID,
                 SyncCelestiumRagePayload.ID,
+                SyncCelestiumSlamCooldownPayload.ID,
                 SyncCelestiumSpearStunCooldownPayload.ID,
                 SyncCelestiumThrustCooldownPayload.ID,
+                SyncCelestiumSlamTargetPayload.ID,
+                BoostCelestiumGlidePayload.ID,
                 SyncCelestiumTrialChamberMarkerPayload.ID,
                 SyncCelestiumWallClimbInputPayload.ID,
                 SyncCelestiumWallClimbStatePayload.ID,
@@ -77,11 +85,37 @@ public final class CelestiumMetadataTest {
                 ToggleCelestiumPickaxeEnchantModePayload.ID,
                 ToggleCelestiumShovelAreaModePayload.ID
         );
-        assertTrue("All twelve custom channels should be covered", packetTypes.size() == 12);
+        assertTrue("All fifteen custom channels should be covered", packetTypes.size() == 15);
         packetTypes.forEach(type -> assertTrue(
                 "Every packet channel must use the celestium namespace",
                 "celestium".equals(type.id().getNamespace())
         ));
+    }
+
+    private static void assertGeneratedToolTags() throws IOException {
+        Path tags = ProjectFiles.of("src", "main", "generated", "data", "celestium", "tags");
+        List<String> earth = List.of("minecraft:dirt", "minecraft:grass_block", "minecraft:coarse_dirt", "minecraft:podzol",
+                "minecraft:rooted_dirt", "minecraft:mycelium", "minecraft:dirt_path", "minecraft:mud", "minecraft:clay",
+                "minecraft:sand", "minecraft:red_sand", "minecraft:gravel", "minecraft:soul_sand", "minecraft:soul_soil");
+        assertTag(tags, "block/celestium_shovel_area_mineable", earth);
+        assertTag(tags, "block/shovel_bonus_drops", earth);
+        assertTag(tags, "block/celestium_hoe_supported_crops", List.of("minecraft:wheat", "minecraft:carrots",
+                "minecraft:potatoes", "minecraft:beetroots", "minecraft:nether_wart", "minecraft:torchflower_crop",
+                "minecraft:torchflower", "minecraft:pitcher_crop", "minecraft:cocoa", "minecraft:sweet_berry_bush",
+                "minecraft:melon_stem", "minecraft:pumpkin_stem", "#minecraft:crops"));
+        assertTag(tags, "block/tree_trunks", List.of("#minecraft:logs", "minecraft:mushroom_stem"));
+        assertTag(tags, "block/tree_crowns", List.of("#minecraft:leaves", "#minecraft:wart_blocks",
+                "minecraft:shroomlight", "minecraft:red_mushroom_block", "minecraft:brown_mushroom_block"));
+        Path structures = tags.resolve("worldgen/structure");
+        assertTag(structures, "slam_targets/minecraft/overworld", List.of("minecraft:trial_chambers"));
+        assertTag(structures, "slam_targets_below_zero/minecraft/overworld", List.of("minecraft:ancient_city"));
+        assertTag(structures, "slam_targets/minecraft/the_nether", List.of("minecraft:fortress"));
+    }
+
+    private static void assertTag(Path tags, String name, List<String> expected) throws IOException {
+        var json = JsonParser.parseString(Files.readString(tags.resolve(name + ".json"))).getAsJsonObject();
+        var values = json.getAsJsonArray("values").asList().stream().map(value -> value.getAsString()).toList();
+        assertTrue("Unexpected entries in " + name + ": " + values, expected.equals(values));
     }
 
     private static void assertGeneratedNamespaceIntegrity() throws IOException {
@@ -139,8 +173,8 @@ public final class CelestiumMetadataTest {
                 gradleProperties.contains("archives_base_name=celestium")
         );
         assertTrue(
-                "Gradle should build version 1.2.0",
-                gradleProperties.contains("mod_version=1.2.0")
+                "Gradle should build version 1.3.0",
+                gradleProperties.contains("mod_version=1.3.0")
         );
         assertTrue(
                 "The version, and so the jar name, should include the Minecraft version",

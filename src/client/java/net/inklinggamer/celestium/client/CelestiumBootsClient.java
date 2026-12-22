@@ -3,6 +3,7 @@ package net.inklinggamer.celestium.client;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.inklinggamer.celestium.network.SyncCelestiumWallClimbInputPayload;
 import net.inklinggamer.celestium.player.CelestiumBootsManager;
 import net.minecraft.client.Minecraft;
@@ -37,6 +38,10 @@ public final class CelestiumBootsClient {
     }
 
     private static void tick(Minecraft client) {
+        if (!CelestiumSettings.client().wallClimb()) {
+            resetTracking();
+            return;
+        }
         if (client.player == null || client.level == null) {
             clearServerWallClimbInput();
             resetTracking();
@@ -80,7 +85,7 @@ public final class CelestiumBootsClient {
     }
 
     public static void syncWallClimbState(boolean active, Direction wallDirection, Vec3 velocity) {
-        if (!active || wallDirection == null) {
+        if (!CelestiumSettings.client().wallClimb() || !active || wallDirection == null) {
             resetWallClimbState();
             return;
         }
@@ -92,7 +97,7 @@ public final class CelestiumBootsClient {
 
     public static boolean shouldUseSyncedWallClimb(Player player) {
         Minecraft client = Minecraft.getInstance();
-        return client.player == player && wallClimbActive && syncedWallClimbDirection != null;
+        return CelestiumSettings.client().wallClimb() && client.player == player && wallClimbActive && syncedWallClimbDirection != null;
     }
 
     private static void applyLocalWallClimbMovement(Minecraft client) {

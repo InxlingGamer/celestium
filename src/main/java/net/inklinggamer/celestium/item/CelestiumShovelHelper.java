@@ -42,6 +42,10 @@ public final class CelestiumShovelHelper {
         return stack.is(ModItems.CELESTIUM_SHOVEL);
     }
 
+    public static boolean isActiveShovel(ItemStack stack) {
+        return CelestiumGear.isActive(stack, ModItems.CELESTIUM_SHOVEL);
+    }
+
     public static boolean isAreaMiningEnabled(ItemStack stack) {
         return celestium$getBoolean(stack, AREA_MINING_ENABLED_KEY);
     }
@@ -117,8 +121,12 @@ public final class CelestiumShovelHelper {
         return getMiningDelta(player, world, pos, gameMode) > 0.0F;
     }
 
-    public static boolean isLooseEarthBlock(BlockState state) {
+    public static boolean isAreaMineable(BlockState state) {
         return state.is(ModTags.Blocks.CELESTIUM_SHOVEL_AREA_MINEABLE) && state.is(BlockTags.MINEABLE_WITH_SHOVEL);
+    }
+
+    public static boolean isLooseEarthBlock(BlockState state) {
+        return state.is(ModTags.Blocks.SHOVEL_BONUS_DROPS) && state.is(BlockTags.MINEABLE_WITH_SHOVEL);
     }
 
     public static boolean shouldAllowAreaToggle(
@@ -170,7 +178,7 @@ public final class CelestiumShovelHelper {
     }
 
     public static boolean canUseGroundSlam(Player player) {
-        return isCelestiumShovel(player.getMainHandItem())
+        return isActiveShovel(player.getMainHandItem())
                 && !player.isPassenger()
                 && !player.onClimbable()
                 && !player.isInWater()
@@ -237,7 +245,7 @@ public final class CelestiumShovelHelper {
         }
 
         BlockState state = world.getBlockState(pos);
-        if (state.isAir() || state.getDestroySpeed(world, pos) < 0.0F || !isLooseEarthBlock(state)) {
+        if (state.isAir() || state.getDestroySpeed(world, pos) < 0.0F || !isAreaMineable(state)) {
             return 0.0F;
         }
 

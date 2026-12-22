@@ -1,0 +1,32 @@
+{
+  "parent": "celestium:celestium/bound_to_the_sky",
+  "display": {
+    "icon": {
+      "id": "celestium:celestium_boots"
+    },
+    "title": {
+      "translate": "advancements.celestium.celestium.who_needs_ladders.title",
+      "color": "light_purple"
+    },
+    "description": {
+      "translate": "advancements.celestium.celestium.who_needs_ladders.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "who_needs_ladders": {
+      "trigger": "celestium:action_performed",
+      "conditions": {
+        "action": "celestium:who_needs_ladders"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "who_needs_ladders"
+    ]
+  ]
+}

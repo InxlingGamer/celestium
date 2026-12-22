@@ -1,5 +1,7 @@
 package net.inklinggamer.celestium.player;
 
+import net.inklinggamer.celestium.config.CelestiumSettings;
+import net.inklinggamer.celestium.advancement.ModAdvancementActions;
 import net.inklinggamer.celestium.item.CelestiumPickaxeHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -20,6 +22,7 @@ import java.util.Set;
 import java.util.UUID;
 
 public final class CelestiumPickaxeManager {
+    private static final int ADVANCEMENT_VEIN_ORES = 20;
     private static final ThreadLocal<Boolean> AREA_BREAK_IN_PROGRESS = ThreadLocal.withInitial(() -> false);
 
     private static final Map<UUID, PlayerState> STATES = new HashMap<>();
@@ -37,16 +40,17 @@ public final class CelestiumPickaxeManager {
     }
 
     public static boolean isHoldingCelestiumPickaxe(ServerPlayer player) {
-        return CelestiumPickaxeHelper.isCelestiumPickaxe(player.getMainHandItem());
+        return CelestiumPickaxeHelper.isActivePickaxe(player.getMainHandItem());
     }
 
     public static boolean isCelestiumPickaxeHeldForXp(Player player) {
-        return CelestiumPickaxeHelper.isCelestiumPickaxe(player.getMainHandItem())
-                || CelestiumPickaxeHelper.isCelestiumPickaxe(player.getOffhandItem());
+        return CelestiumPickaxeHelper.isActivePickaxe(player.getMainHandItem())
+                || CelestiumPickaxeHelper.isActivePickaxe(player.getOffhandItem());
     }
 
     public static boolean isAreaMiningEnabled(ServerPlayer player) {
-        return CelestiumPickaxeHelper.isAreaMiningEnabled(player.getMainHandItem());
+        return CelestiumSettings.server().areaMining() && isHoldingCelestiumPickaxe(player)
+                && CelestiumPickaxeHelper.isAreaMiningEnabled(player.getMainHandItem());
     }
 
     public static HitResult getCurrentTarget(ServerPlayer player) {
@@ -54,7 +58,7 @@ public final class CelestiumPickaxeManager {
     }
 
     public static boolean canToggleAreaMining(ServerPlayer player, HitResult hitResult) {
-        return CelestiumPickaxeHelper.canToggleAreaMining(
+        return CelestiumSettings.server().areaMining() && CelestiumPickaxeHelper.canToggleAreaMining(
                 player,
                 player.level(),
                 hitResult,
@@ -76,7 +80,7 @@ public final class CelestiumPickaxeManager {
     }
 
     public static void beginMiningSelection(ServerPlayer player, BlockPos pos, Direction face) {
-        if (!isHoldingCelestiumPickaxe(player)
+        if (!CelestiumSettings.server().areaMining() || !isHoldingCelestiumPickaxe(player)
                 || !CelestiumPickaxeHelper.isAreaMiningCenterEligible(
                         player,
                         player.level(),
@@ -127,8 +131,8 @@ public final class CelestiumPickaxeManager {
                 : List.of();
         Set<BlockPos> veinTargets = new LinkedHashSet<>();
 
-        if (CelestiumPickaxeHelper.shouldApplyVeinMining(
-                CelestiumPickaxeHelper.isCelestiumPickaxe(breakingTool),
+        if (CelestiumSettings.server().veinMining() && CelestiumPickaxeHelper.shouldApplyVeinMining(
+                CelestiumPickaxeHelper.isActivePickaxe(breakingTool),
                 player.isShiftKeyDown()
         )) {
             celestium$collectVeinTargets(player, centerPos, centerState, breakingTool, veinTargets);
@@ -152,6 +156,7 @@ public final class CelestiumPickaxeManager {
             return;
         }
 
+        int oresMined = veinTargets.contains(centerPos) ? 1 : 0;
         AREA_BREAK_IN_PROGRESS.set(true);
         try {
             for (BlockPos targetPos : secondaryTargets) {
@@ -169,6 +174,7 @@ public final class CelestiumPickaxeManager {
                 CelestiumPickaxeHelper.synchronizeEnchantAndModeComponents(player.getMainHandItem(), breakingTool);
                 if (interactionManager.destroyBlock(targetPos) && veinMiningActivated) {
                     celestium$playSecondaryBreakSound(player, targetPos, targetState);
+                    oresMined += veinTargets.contains(targetPos) ? 1 : 0;
                 }
             }
         } finally {
@@ -176,6 +182,13 @@ public final class CelestiumPickaxeManager {
             if (!areaMiningEnabled || hasStoredAreaBreak) {
                 clearMiningSelection(player);
             }
+        }
+
+        if (veinMiningActivated) {
+            CelestiumStatistics.add(player, CelestiumStatistics.Stat.ORES_VEIN_MINED, oresMined);
+        }
+        if (oresMined >= ADVANCEMENT_VEIN_ORES) {
+            ModAdvancementActions.triggerMotherlode(player);
         }
     }
 
@@ -215,14 +228,12 @@ public final class CelestiumPickaxeManager {
     }
 
     private static PlayerState getActiveMiningState(ServerPlayer player, BlockPos centerPos) {
-        if (!CelestiumPickaxeHelper.shouldApplyAreaMining(
-                isAreaMiningEnabled(player),
-                CelestiumPickaxeHelper.isAreaMiningCenterEligible(
-                        player,
-                        player.level(),
-                        centerPos,
-                        player.gameMode.getGameModeForPlayer()
-                )
+        // The cheap mode check comes first, so mining with any other tool does not calculate the block's speed again.
+        if (!isAreaMiningEnabled(player) || !CelestiumPickaxeHelper.isAreaMiningCenterEligible(
+                player,
+                player.level(),
+                centerPos,
+                player.gameMode.getGameModeForPlayer()
         )) {
             return null;
         }
@@ -254,6 +265,10 @@ public final class CelestiumPickaxeManager {
             ItemStack breakingTool,
             Set<BlockPos> veinTargets
     ) {
+        int limit = CelestiumSettings.server().veinMiningLimit();
+        if (veinTargets.size() >= limit || veinTargets.contains(centerPos)) {
+            return;
+        }
         for (BlockPos targetPos : CelestiumPickaxeHelper.getVeinMiningTargets(
                 player,
                 player.level(),
@@ -263,7 +278,7 @@ public final class CelestiumPickaxeManager {
                 breakingTool
         )) {
             // One limit per click, also when 3x3 mining touches several veins.
-            if (veinTargets.size() >= CelestiumPickaxeHelper.MAX_VEIN_BLOCKS) {
+            if (veinTargets.size() >= limit) {
                 return;
             }
 

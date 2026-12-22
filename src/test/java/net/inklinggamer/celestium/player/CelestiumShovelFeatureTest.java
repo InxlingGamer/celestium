@@ -10,6 +10,9 @@ public final class CelestiumShovelFeatureTest {
         assertPathConvertibleClassification();
         assertExcavationTargetClassification();
         assertAreaToggleDecisionRules();
+        assertTrue("Raw gold chance", CelestiumShovelManager.RAW_GOLD_DROP_CHANCE == 0.025F);
+        assertTrue("Raw iron chance", CelestiumShovelManager.RAW_IRON_DROP_CHANCE == 0.015F);
+        assertTrue("Diamond chance", CelestiumShovelManager.DIAMOND_DROP_CHANCE == 0.003F);
     }
 
     private static void assertPathConvertibleClassification() {

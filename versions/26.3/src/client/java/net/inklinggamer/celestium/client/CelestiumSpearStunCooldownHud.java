@@ -1,6 +1,7 @@
 package net.inklinggamer.celestium.client;
 
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.inklinggamer.celestium.item.CelestiumGear;
 import net.inklinggamer.celestium.item.ModItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -13,6 +14,7 @@ import net.minecraft.world.entity.player.Player;
 public final class CelestiumSpearStunCooldownHud {
     private static final Identifier BACKGROUND_TEXTURE = Identifier.withDefaultNamespace("boss_bar/white_background");
     private static final Identifier PROGRESS_TEXTURE = Identifier.withDefaultNamespace("boss_bar/white_progress");
+    private static final Identifier ICON_TEXTURE = Identifier.fromNamespaceAndPath("celestium", "hud/stun");
     private static final RenderPipeline RENDER_PIPELINE = RenderPipelines.GUI_TEXTURED;
 
     private static long cooldownStartedAtMs;
@@ -58,6 +60,8 @@ public final class CelestiumSpearStunCooldownHud {
         LeftHotbarStatusBarLayout.Layout layout = LeftHotbarStatusBarLayout.resolve(drawContext, player);
         drawContext.blitSprite(RENDER_PIPELINE, BACKGROUND_TEXTURE, layout.x(), layout.y(), layout.width(), LeftHotbarStatusBarLayout.BAR_HEIGHT);
 
+        drawContext.blitSprite(RENDER_PIPELINE, ICON_TEXTURE, layout.iconX(), layout.centeredIconY(), LeftHotbarStatusBarLayout.ICON_SIZE, LeftHotbarStatusBarLayout.ICON_SIZE);
+
         int progressWidth = Mth.clamp((int) (getProgress() * layout.width()), 0, layout.width());
         if (progressWidth > 0) {
             drawContext.blitSprite(RENDER_PIPELINE, PROGRESS_TEXTURE, layout.x(), layout.y(), progressWidth, LeftHotbarStatusBarLayout.BAR_HEIGHT);
@@ -67,7 +71,7 @@ public final class CelestiumSpearStunCooldownHud {
     private static boolean isVisible(Player player) {
         return player != null
                 && isActive()
-                && player.getMainHandItem().is(ModItems.CELESTIUM_SPEAR);
+                && CelestiumGear.isActive(player.getMainHandItem(), ModItems.CELESTIUM_SPEAR);
     }
 
     private static float getProgress() {

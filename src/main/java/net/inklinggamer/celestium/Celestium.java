@@ -8,6 +8,7 @@ import net.inklinggamer.celestium.advancement.CelestiumAdvancementHelper;
 import net.inklinggamer.celestium.advancement.ModAdvancementActions;
 import net.inklinggamer.celestium.advancement.ModAdvancementCriteria;
 import net.inklinggamer.celestium.block.ModBlocks;
+import net.inklinggamer.celestium.config.CelestiumServerConfig;
 import net.inklinggamer.celestium.entity.WardenBossBarManager;
 import net.inklinggamer.celestium.entity.WardenCombatManager;
 import net.inklinggamer.celestium.item.CelestiumChestItem;
@@ -17,8 +18,17 @@ import net.inklinggamer.celestium.migration.LegacyContentBridge;
 import net.inklinggamer.celestium.network.OpenCelestiumCraftingPayload;
 import net.inklinggamer.celestium.network.ReturnToInventoryPayload;
 import net.inklinggamer.celestium.network.ArmCelestiumShovelSlamPayload;
+import net.inklinggamer.celestium.network.BoostCelestiumGlidePayload;
 import net.inklinggamer.celestium.network.SyncCelestiumRagePayload;
+import net.inklinggamer.celestium.network.RequestCelestiumTreePreviewPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumAutoReplantPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumSettingsPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumTreePreviewPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumSlamCooldownPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumStatisticsPayload;
+import net.inklinggamer.celestium.player.CelestiumStatistics;
 import net.inklinggamer.celestium.network.SyncCelestiumSpearStunCooldownPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumSlamTargetPayload;
 import net.inklinggamer.celestium.network.SyncCelestiumTrialChamberMarkerPayload;
 import net.inklinggamer.celestium.network.SyncCelestiumWallClimbInputPayload;
 import net.inklinggamer.celestium.network.SyncCelestiumWallClimbStatePayload;
@@ -34,6 +44,7 @@ import net.inklinggamer.celestium.player.CelestiumPickaxeManager;
 import net.inklinggamer.celestium.player.CelestiumShovelManager;
 import net.inklinggamer.celestium.player.CelestiumSpearManager;
 import net.inklinggamer.celestium.player.CelestiumSwordManager;
+import net.inklinggamer.celestium.player.CelestiumTreeFellingManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,17 +66,30 @@ public class Celestium implements ModInitializer {
 		ReturnToInventoryPayload.register();
 		SyncCelestiumWallClimbInputPayload.register();
 		SyncCelestiumWallClimbStatePayload.register();
+		SyncCelestiumSlamCooldownPayload.register();
+		SyncCelestiumStatisticsPayload.register();
+		CelestiumStatistics.initialize();
 		SyncCelestiumSpearStunCooldownPayload.register();
 		SyncCelestiumThrustCooldownPayload.register();
 		SyncCelestiumRagePayload.register();
+		SyncCelestiumSettingsPayload.register();
+		SyncCelestiumSlamTargetPayload.register();
 		SyncCelestiumTrialChamberMarkerPayload.register();
 		ToggleCelestiumPickaxeAreaModePayload.register();
 		ToggleCelestiumPickaxeEnchantModePayload.register();
 		ToggleCelestiumShovelAreaModePayload.register();
 		ArmCelestiumShovelSlamPayload.register();
+		RequestCelestiumTreePreviewPayload.register();
+		SyncCelestiumTreePreviewPayload.register();
+		SyncCelestiumAutoReplantPayload.register();
+		BoostCelestiumGlidePayload.register();
+		CelestiumShovelManager.register();
+		CelestiumHoeManager.register();
+		ServerLifecycleEvents.SERVER_STARTING.register(server -> CelestiumServerConfig.load());
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
 			LegacyContentBridge.migratePlayer(handler.player);
 			ModAdvancementActions.triggerPlayerJoined(handler.player);
+			SyncCelestiumSlamCooldownPayload.send(handler.player, CelestiumShovelManager.getSlamCooldown(handler.player));
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			CelestiumBootsManager.clear();
@@ -76,6 +100,7 @@ public class Celestium implements ModInitializer {
 			CelestiumShovelManager.clear();
 			CelestiumSpearManager.clear();
 			CelestiumSwordManager.clear();
+			CelestiumTreeFellingManager.clear();
 			WardenBossBarManager.clear();
 		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -88,6 +113,7 @@ public class Celestium implements ModInitializer {
 			CelestiumShovelManager.tickServer(server);
 			CelestiumSpearManager.tickServer(server);
 			CelestiumSwordManager.tickServer(server);
+			CelestiumTreeFellingManager.tickServer(server);
 			WardenBossBarManager.tickServer(server);
 			server.getPlayerList().getPlayers().forEach(player -> {
 				CelestiumBootsManager.tickPlayer(player);

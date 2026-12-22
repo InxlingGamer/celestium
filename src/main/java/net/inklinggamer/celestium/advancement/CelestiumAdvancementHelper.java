@@ -1,7 +1,7 @@
 package net.inklinggamer.celestium.advancement;
 
 import net.inklinggamer.celestium.Celestium;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.inklinggamer.celestium.item.ModItems;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -18,11 +18,19 @@ public final class CelestiumAdvancementHelper {
 
     public static boolean isFullyAscended(Player player) {
         return isFullyAscended(
-                getItemId(player.getItemBySlot(EquipmentSlot.HEAD)),
-                getItemId(player.getItemBySlot(EquipmentSlot.CHEST)),
-                getItemId(player.getItemBySlot(EquipmentSlot.LEGS)),
-                getItemId(player.getItemBySlot(EquipmentSlot.FEET))
+                player.getItemBySlot(EquipmentSlot.HEAD),
+                player.getItemBySlot(EquipmentSlot.CHEST),
+                player.getItemBySlot(EquipmentSlot.LEGS),
+                player.getItemBySlot(EquipmentSlot.FEET)
         );
+    }
+
+    public static boolean isFullyAscended(ItemStack head, ItemStack chest, ItemStack legs, ItemStack feet) {
+        // Compares the items themselves: this runs for every visible player in every frame.
+        return head.is(ModItems.CELESTIUM_HELMET)
+                && (chest.is(ModItems.CELESTIUM_CHESTPLATE) || chest.is(ModItems.CELESTIUM_ELYTRA_CHESTPLATE))
+                && legs.is(ModItems.CELESTIUM_LEGGINGS)
+                && feet.is(ModItems.CELESTIUM_BOOTS);
     }
 
     public static boolean isFullyAscended(String headItemId, String chestItemId, String legsItemId, String feetItemId) {
@@ -34,9 +42,5 @@ public final class CelestiumAdvancementHelper {
 
     public static boolean isCelestiumChestItem(String itemId) {
         return CELESTIUM_CHESTPLATE_ID.equals(itemId) || CELESTIUM_ELYTRA_CHESTPLATE_ID.equals(itemId);
-    }
-
-    private static String getItemId(ItemStack stack) {
-        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 }

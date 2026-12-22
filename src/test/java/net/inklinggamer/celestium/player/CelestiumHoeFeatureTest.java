@@ -1,11 +1,13 @@
 package net.inklinggamer.celestium.player;
 
 import net.inklinggamer.celestium.item.CelestiumHoeHelper;
+import net.inklinggamer.celestium.item.CelestiumHoeHelper.CropStage;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
 import java.util.List;
 
@@ -17,36 +19,42 @@ public final class CelestiumHoeFeatureTest {
     }
 
     public static void main(String[] args) {
-        assertSupportedCropRecognition();
-        assertMatureOnlyFiltering();
+        assertCropStages();
         assertHorizontalTargetCollection();
-        assertReplantMapping();
-        assertReplantCostSubtraction();
         assertGrowthAuraBoundaries();
         assertGrowthAuraWorldFiltering();
     }
 
-    private static void assertSupportedCropRecognition() {
-        assertEquals("Wheat should map to a supported crop type", CelestiumHoeHelper.SupportedCropType.WHEAT, CelestiumHoeHelper.getCropType("minecraft:wheat"));
-        assertEquals("Carrots should map to a supported crop type", CelestiumHoeHelper.SupportedCropType.CARROT, CelestiumHoeHelper.getCropType("minecraft:carrots"));
-        assertEquals("Potatoes should map to a supported crop type", CelestiumHoeHelper.SupportedCropType.POTATO, CelestiumHoeHelper.getCropType("minecraft:potatoes"));
-        assertEquals("Beetroots should map to a supported crop type", CelestiumHoeHelper.SupportedCropType.BEETROOT, CelestiumHoeHelper.getCropType("minecraft:beetroots"));
-        assertEquals("Nether wart should map to a supported crop type", CelestiumHoeHelper.SupportedCropType.NETHER_WART, CelestiumHoeHelper.getCropType("minecraft:nether_wart"));
-        assertEquals("Unsupported crops should not map to a type", null, CelestiumHoeHelper.getCropType("minecraft:cocoa"));
-    }
-
-    private static void assertMatureOnlyFiltering() {
-        assertTrue("Mature wheat age should be accepted", CelestiumHoeHelper.isMatureAge(CelestiumHoeHelper.SupportedCropType.WHEAT, 7));
-        assertFalse("Immature wheat age should be rejected", CelestiumHoeHelper.isMatureAge(CelestiumHoeHelper.SupportedCropType.WHEAT, 6));
-        assertTrue("Mature beetroot age should be accepted", CelestiumHoeHelper.isMatureAge(CelestiumHoeHelper.SupportedCropType.BEETROOT, 3));
-        assertTrue("Mature carrot age should be accepted", CelestiumHoeHelper.isMatureAge(CelestiumHoeHelper.SupportedCropType.CARROT, 7));
-        assertTrue("Mature potato age should be accepted", CelestiumHoeHelper.isMatureAge(CelestiumHoeHelper.SupportedCropType.POTATO, 7));
-        assertTrue("Mature nether wart age should be accepted", CelestiumHoeHelper.isMatureAge(CelestiumHoeHelper.SupportedCropType.NETHER_WART, 3));
-        assertFalse("Immature nether wart age should be rejected", CelestiumHoeHelper.isMatureAge(CelestiumHoeHelper.SupportedCropType.NETHER_WART, 2));
+    private static void assertCropStages() {
+        for (int maxAge : List.of(2, 3, 4, 7)) {
+            for (int age = 0; age <= maxAge; age++) {
+                CropStage generic = CelestiumHoeHelper.genericStage(age, maxAge);
+                assertFalse("Unknown plants cannot be harvested", generic.ripe());
+                assertEquals("Unknown plants stop growing at maximum age", age < maxAge, generic.growing());
+                CropStage stage = CelestiumHoeHelper.ageStage(age, maxAge);
+                assertEquals("Harvest at maximum age", age == maxAge, stage.ripe());
+                assertEquals("Boost until maximum age", age < maxAge, stage.growing());
+            }
+        }
+        for (int age = 0; age <= 3; age++) {
+            CropStage stage = CelestiumHoeHelper.berryStage(age);
+            assertEquals("Berries can be picked from age two", age >= 2, stage.ripe());
+            assertEquals("Berries keep growing until age three", age < 3, stage.growing());
+        }
+        for (int age = 0; age <= 4; age++) {
+            CropStage lower = CelestiumHoeHelper.pitcherStage(age, DoubleBlockHalf.LOWER);
+            assertEquals("Pitcher ripens at age four", age == 4, lower.ripe());
+            assertEquals("Only immature lower halves grow", age < 4, lower.growing());
+            CropStage upper = CelestiumHoeHelper.pitcherStage(age, DoubleBlockHalf.UPPER);
+            assertFalse("Upper half never harvested separately", upper.ripe());
+            assertFalse("Upper half never boosted", upper.growing());
+        }
     }
 
     private static void assertHorizontalTargetCollection() {
         BlockPos center = new BlockPos(0, 64, 0);
+        assertEquals("Upper pitcher clicks center on the lower half", center, CelestiumHoeHelper.harvestCenter(center.above(), true));
+        assertEquals("Other clicks keep their height", center, CelestiumHoeHelper.harvestCenter(center, false));
         List<BlockPos> targets = CelestiumHoeHelper.getHorizontalArea(center);
 
         assertTrue("Center crop should be included", targets.contains(center));
@@ -55,21 +63,6 @@ public final class CelestiumHoeFeatureTest {
         assertTrue("West block on the same plane should be included", targets.contains(center.west()));
         assertFalse("Blocks above the center plane should not be included", targets.contains(center.above()));
         assertEquals("The horizontal area should contain exactly 9 blocks", 9, targets.size());
-    }
-
-    private static void assertReplantMapping() {
-        assertEquals("Wheat should consume seeds to replant", "minecraft:wheat_seeds", CelestiumHoeHelper.SupportedCropType.WHEAT.replantCostItemId());
-        assertEquals("Beetroots should consume beetroot seeds to replant", "minecraft:beetroot_seeds", CelestiumHoeHelper.SupportedCropType.BEETROOT.replantCostItemId());
-        assertEquals("Carrots should consume carrots to replant", "minecraft:carrot", CelestiumHoeHelper.SupportedCropType.CARROT.replantCostItemId());
-        assertEquals("Potatoes should consume potatoes to replant", "minecraft:potato", CelestiumHoeHelper.SupportedCropType.POTATO.replantCostItemId());
-        assertEquals("Nether wart should consume nether wart to replant", "minecraft:nether_wart", CelestiumHoeHelper.SupportedCropType.NETHER_WART.replantCostItemId());
-    }
-
-    private static void assertReplantCostSubtraction() {
-        assertEquals("Replanting wheat should consume one seed", 2, CelestiumHoeHelper.getRemainingCountAfterReplant(3));
-        assertEquals("Replanting carrots should consume one carrot", 3, CelestiumHoeHelper.getRemainingCountAfterReplant(4));
-        assertEquals("Replanting nether wart should consume one wart", 4, CelestiumHoeHelper.getRemainingCountAfterReplant(5));
-        assertEquals("Drop counts should not go negative", 0, CelestiumHoeHelper.getRemainingCountAfterReplant(0));
     }
 
     private static void assertGrowthAuraBoundaries() {

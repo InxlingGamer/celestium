@@ -27,6 +27,9 @@
 		],
 		"client": [
 			"net.inklinggamer.celestium.CelestiumClient"
+		],
+		"modmenu": [
+			"net.inklinggamer.celestium.client.CelestiumModMenu"
 		]
 	},
 	"mixins": [

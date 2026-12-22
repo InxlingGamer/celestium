@@ -8,6 +8,7 @@ public final class LeftHotbarStatusBarLayoutTest {
         assertDefaultLayout();
         assertLeftOffhandLayout();
         assertLeftEdgeClamp();
+        assertIconAndRows();
     }
 
     private static void assertDefaultLayout() {
@@ -29,8 +30,21 @@ public final class LeftHotbarStatusBarLayoutTest {
     private static void assertLeftEdgeClamp() {
         LeftHotbarStatusBarLayout.Layout layout = LeftHotbarStatusBarLayout.resolve(250, 200, false);
 
-        assertEquals("The layout should clamp to the left screen margin", 2, layout.x());
+        assertEquals("The icon should stay inside the left screen margin", 2, layout.iconX());
+        assertEquals("The bar should start right of the icon", 12, layout.x());
+        assertEquals("The bar should end at the gap before the hotbar", 30, layout.x() + layout.width());
         assertEquals("The height should stay tied to the hotbar row", 193, layout.y());
+    }
+
+    private static void assertIconAndRows() {
+        LeftHotbarStatusBarLayout.Layout lower = LeftHotbarStatusBarLayout.resolve(500, 240, false);
+        LeftHotbarStatusBarLayout.Layout upper = lower.rowAbove();
+
+        assertEquals("The icon should be left of the bar", 71, lower.iconX());
+        assertEquals("The rage icon should be 1 pixel above the middle of the bar", 230, lower.iconY());
+        assertEquals("The icons of the two rows should touch but not overlap", lower.iconY(), upper.iconY() + LeftHotbarStatusBarLayout.ICON_SIZE);
+        assertEquals("The stun icon should stay centered on the bar", 231, lower.centeredIconY());
+        assertEquals("The rage icon should end 1 pixel above the bottom of the screen", 239, lower.iconY() + LeftHotbarStatusBarLayout.ICON_SIZE);
     }
 
     private static void assertEquals(String scenario, int expected, int actual) {

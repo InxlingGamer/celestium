@@ -27,7 +27,7 @@ public class CelestiumHelmetItem extends Item {
         }
 
         // Verify the helmet is actually equipped on the head
-        if (player.getItemBySlot(EquipmentSlot.HEAD) != stack) {
+        if (player.getItemBySlot(EquipmentSlot.HEAD) != stack || CelestiumGear.isDormant(stack)) {
             return;
         }
 
@@ -35,7 +35,7 @@ public class CelestiumHelmetItem extends Item {
         // =====================================
         // 1. APPLY BUFFS (Saturation & Breathing)
         // =====================================
-        player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 20, 0, false, false, false));
+        renewWaterBreathing(player);
 
         // =====================================
         // 2. PREVENT DEBUFFS (Blindness, Darkness, Nausea)
@@ -53,6 +53,22 @@ public class CelestiumHelmetItem extends Item {
                 player.getFoodData().setFoodLevel(19);
             }
 
+        }
+    }
+
+    /**
+     * Sets Water Breathing back to 1 second, every tick, as before. When only the time changes, the game would send the
+     * player a packet and run its effect trigger every tick for it. The player's game removes an effect only when the
+     * server says so, and this one has no icon, so the server keeps it to itself. Any other Water Breathing (from a
+     * potion, a higher level) still goes the normal way.
+     */
+    private static void renewWaterBreathing(Player player) {
+        MobEffectInstance renewal = new MobEffectInstance(MobEffects.WATER_BREATHING, 20, 0, false, false, false);
+        MobEffectInstance current = player.getEffect(MobEffects.WATER_BREATHING);
+        if (current != null && current.getAmplifier() == 0 && !current.isAmbient() && !current.isVisible() && !current.showIcon()) {
+            current.update(renewal);
+        } else {
+            player.addEffect(renewal);
         }
     }
 }

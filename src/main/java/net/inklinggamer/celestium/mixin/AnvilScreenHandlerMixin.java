@@ -1,12 +1,17 @@
 package net.inklinggamer.celestium.mixin;
 
 import net.inklinggamer.celestium.advancement.ModAdvancementActions;
+import net.inklinggamer.celestium.config.CelestiumSettings;
+import net.inklinggamer.celestium.item.CelestiumAnvilLimit;
 import net.inklinggamer.celestium.item.ModItems;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.ItemCombinerMenu;
+import net.minecraft.world.inventory.ItemCombinerMenuSlotDefinition;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -22,12 +27,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.jspecify.annotations.Nullable;
 
 @Mixin(AnvilMenu.class)
-public abstract class AnvilScreenHandlerMixin extends AbstractContainerMenu {
-    @Unique
-    private static final int celestium$noTooExpensiveLimit = Integer.MAX_VALUE;
-
-    protected AnvilScreenHandlerMixin(@Nullable MenuType<?> type, int syncId) {
-        super(type, syncId);
+public abstract class AnvilScreenHandlerMixin extends ItemCombinerMenu {
+    protected AnvilScreenHandlerMixin(@Nullable MenuType<?> type, int syncId, Inventory inventory, ContainerLevelAccess access, ItemCombinerMenuSlotDefinition slots) {
+        super(type, syncId, inventory, access, slots);
     }
 
     @Shadow
@@ -88,12 +90,17 @@ public abstract class AnvilScreenHandlerMixin extends AbstractContainerMenu {
 
     @ModifyConstant(method = "createResult", constant = @Constant(intValue = 40, ordinal = 1))
     private int celestium$removeRenameOnlyTooExpensiveLimit(int vanillaLimit) {
-        return celestium$noTooExpensiveLimit;
+        return this.celestium$limit(vanillaLimit);
     }
 
     @ModifyConstant(method = "createResult", constant = @Constant(intValue = 40, ordinal = 2))
     private int celestium$removeOutputTooExpensiveLimit(int vanillaLimit) {
-        return celestium$noTooExpensiveLimit;
+        return this.celestium$limit(vanillaLimit);
+    }
+
+    @Unique
+    private int celestium$limit(int vanillaLimit) {
+        return CelestiumAnvilLimit.get(CelestiumSettings.of(this.player.level()), (AnvilMenu) (Object) this, vanillaLimit);
     }
 
     // Looks at the inputs, because after a shift-click the taken stack is already empty.

@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.inklinggamer.celestium.Celestium;
 import net.inklinggamer.celestium.item.CelestiumPickaxeHelper;
 import net.inklinggamer.celestium.player.CelestiumPickaxeManager;
+import net.inklinggamer.celestium.util.SwitchSound;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -39,6 +40,7 @@ public record ToggleCelestiumPickaxeEnchantModePayload(int slotId) implements Cu
                     boolean silkModeEnabled = CelestiumPickaxeManager.toggleEnchantMode(slot.getItem(), context.player());
                     slot.setChanged();
                     handler.broadcastChanges();
+                    SwitchSound.play(context.player(), silkModeEnabled);
                     context.player().sendOverlayMessage(net.minecraft.network.chat.Component.translatable(
                             silkModeEnabled
                                     ? "message.celestium.celestium_pickaxe_mode_silk_touch"

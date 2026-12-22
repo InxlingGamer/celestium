@@ -1,6 +1,7 @@
 package net.inklinggamer.celestium.player;
 
 import net.inklinggamer.celestium.item.CelestiumAxeHelper;
+import net.inklinggamer.celestium.item.CelestiumTreeHelper;
 import net.inklinggamer.celestium.world.CelestiumPlacedLogState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -23,12 +24,12 @@ public final class CelestiumAxeManager {
     }
 
     public static boolean isCelestiumAxeEquipped(Player player) {
-        return CelestiumAxeHelper.isCelestiumAxe(player.getMainHandItem());
+        return CelestiumAxeHelper.isActiveAxe(player.getMainHandItem());
     }
 
     public static boolean isCelestiumAxeHeldForXp(Player player) {
-        return CelestiumAxeHelper.isCelestiumAxe(player.getMainHandItem())
-                || CelestiumAxeHelper.isCelestiumAxe(player.getOffhandItem());
+        return CelestiumAxeHelper.isActiveAxe(player.getMainHandItem())
+                || CelestiumAxeHelper.isActiveAxe(player.getOffhandItem());
     }
 
     public static void onDirectAxeDamage(ServerPlayer player, LivingEntity target, float attackCooldownProgress, float damageDealt) {
@@ -39,14 +40,19 @@ public final class CelestiumAxeManager {
         target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, SLOWNESS_DURATION_TICKS, SLOWNESS_AMPLIFIER));
     }
 
+    private static boolean tracksPlacement(BlockState state) {
+        // A pack can remove logs from tree felling without changing double drops.
+        return CelestiumTreeHelper.isTrackedWhenPlaced(state) || CelestiumAxeHelper.isEligibleWoodBlock(state);
+    }
+
     public static void onBlockPlaced(ServerLevel world, BlockPos pos, BlockState placedState) {
-        if (CelestiumAxeHelper.isEligibleWoodBlock(placedState)) {
+        if (tracksPlacement(placedState)) {
             CelestiumPlacedLogState.get(world).markPlaced(pos);
         }
     }
 
     public static void onBlockBroken(ServerPlayer player, BlockPos pos, BlockState brokenState, BlockEntity brokenBlockEntity, ItemStack breakingTool) {
-        if (brokenState.isAir() || !CelestiumAxeHelper.isEligibleWoodBlock(brokenState)) {
+        if (brokenState.isAir() || !tracksPlacement(brokenState)) {
             return;
         }
 
@@ -58,6 +64,7 @@ public final class CelestiumAxeManager {
         }
 
         if (playerPlacedLog
+                || !CelestiumAxeHelper.isEligibleWoodBlock(brokenState)
                 || !isCelestiumAxeEquipped(player)
                 || player.isCreative()
                 || !player.getRandom().nextBoolean()) {

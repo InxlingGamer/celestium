@@ -1,13 +1,17 @@
 package net.inklinggamer.celestium.client;
 
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.inklinggamer.celestium.item.CelestiumPickaxeHelper;
 import net.inklinggamer.celestium.mixin.client.ClientPlayerInteractionManagerAccessor;
 import net.inklinggamer.celestium.mixin.client.HandledScreenAccessor;
 import net.inklinggamer.celestium.network.ToggleCelestiumPickaxeAreaModePayload;
 import net.inklinggamer.celestium.network.ToggleCelestiumPickaxeEnchantModePayload;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -17,18 +21,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.level.block.SoundType;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
 import java.util.List;
 
 public final class CelestiumPickaxeClient {
+    private static final KeyMapping ENCHANT_MODE_KEY = new KeyMapping("key.celestium.pickaxe_enchant_mode", InputConstants.KEY_V, KeyMapping.Category.GAMEPLAY);
     private static final int BREAKING_INFO_ID_BASE = 9000;
 
     private static final List<BlockPos> outlinePositions = new ArrayList<>();
     private static final List<BlockPos> breakingAnimationPositions = new ArrayList<>();
 
     private static boolean areaToggleHeld;
+    private static boolean enchantModeKeyHeld;
     private static BlockPos breakingCenter;
     private static Direction breakingFace;
     private static int lastBreakingStage = -1;
@@ -37,6 +43,7 @@ public final class CelestiumPickaxeClient {
     }
 
     public static void initialize() {
+        KeyMappingHelper.registerKeyMapping(ENCHANT_MODE_KEY);
         ScreenEvents.AFTER_INIT.register(CelestiumPickaxeClient::registerInventoryToggleInput);
     }
 
@@ -45,6 +52,8 @@ public final class CelestiumPickaxeClient {
             areaToggleHeld = false;
             clearOutline();
             clearBreakingAnimation(client);
+            CelestiumVeinPreview.tick(client);
+            CelestiumTreePreview.tick(client);
             return;
         }
 
@@ -54,14 +63,18 @@ public final class CelestiumPickaxeClient {
 
         updateOutline(client);
         updateBreakingAnimation(client);
+        CelestiumVeinPreview.tick(client);
+        CelestiumTreePreview.tick(client);
     }
 
     public static void render(LevelRenderContext context) {
         CelestiumPickaxeOutlineRenderer.render(context, outlinePositions);
+        CelestiumVeinPreview.render(context.poseStack(), context.levelState().cameraRenderState.pos, context.submitNodeCollector());
+        CelestiumTreePreview.render(context.poseStack(), context.levelState().cameraRenderState.pos, context.submitNodeCollector());
     }
 
     public static boolean handleRightClickToggle(Minecraft client) {
-        if (client.player == null || client.level == null || client.gameMode == null) {
+        if (!CelestiumSettings.client().areaMining() || client.player == null || client.level == null || client.gameMode == null) {
             return false;
         }
 
@@ -138,11 +151,34 @@ public final class CelestiumPickaxeClient {
             return;
         }
 
-        ScreenKeyboardEvents.allowKeyPress(screen).register((currentScreen, context) -> !handleInventoryKeyPress(client, inventoryScreen, context));
+        enchantModeKeyHeld = false;
+        ScreenKeyboardEvents.afterKeyRelease(screen).register((currentScreen, key) -> {
+            if (ENCHANT_MODE_KEY.matches(key)) {
+                enchantModeKeyHeld = false;
+            }
+        });
+        // Players can also put the switch on a mouse button.
+        ScreenMouseEvents.allowMouseClick(screen).register((currentScreen, button) ->
+                !ENCHANT_MODE_KEY.matchesMouse(button) || !toggleEnchantMode(client, inventoryScreen));
     }
 
-    private static boolean handleInventoryKeyPress(Minecraft client, InventoryScreen screen, KeyEvent context) {
-        if (client.player == null || !celestium$isShiftKey(context.key())) {
+    /** Called only for keys that the search box of the recipe book did not take. */
+    public static boolean handleInventoryKeyPress(Minecraft client, InventoryScreen screen, KeyEvent key) {
+        if (!ENCHANT_MODE_KEY.matches(key)) {
+            return false;
+        }
+
+        // A held key repeats, but must switch only once.
+        if (enchantModeKeyHeld) {
+            return true;
+        }
+
+        enchantModeKeyHeld = toggleEnchantMode(client, screen);
+        return enchantModeKeyHeld;
+    }
+
+    private static boolean toggleEnchantMode(Minecraft client, InventoryScreen screen) {
+        if (client.player == null) {
             return false;
         }
 
@@ -252,7 +288,8 @@ public final class CelestiumPickaxeClient {
 
     private static boolean celestium$canUseAreaMining(Minecraft client) {
         return client.player != null
-                && CelestiumPickaxeHelper.isCelestiumPickaxe(client.player.getMainHandItem())
+                && CelestiumPickaxeHelper.isActivePickaxe(client.player.getMainHandItem())
+                && CelestiumSettings.client().areaMining()
                 && CelestiumPickaxeHelper.isAreaMiningEnabled(client.player.getMainHandItem());
     }
 
@@ -281,9 +318,5 @@ public final class CelestiumPickaxeClient {
                         pos,
                         client.gameMode.getPlayerMode()
                 );
-    }
-
-    private static boolean celestium$isShiftKey(int keyCode) {
-        return keyCode == GLFW.GLFW_KEY_LEFT_SHIFT || keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT;
     }
 }

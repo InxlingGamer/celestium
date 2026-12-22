@@ -1,5 +1,6 @@
 package net.inklinggamer.celestium.mixin;
 
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.inklinggamer.celestium.item.CelestiumHoeHelper;
 import net.inklinggamer.celestium.player.CelestiumHoeManager;
 import net.minecraft.core.BlockPos;
@@ -27,13 +28,22 @@ public abstract class ServerWorldMixin {
             return;
         }
 
-        for (int index = 0; index < CelestiumHoeHelper.EXTRA_RANDOM_TICKS; index++) {
+        // The holders cannot move during this loop, so only the crop itself is checked again (it may be ripe now).
+        int grown = 0;
+        for (int tick = 1; tick < CelestiumSettings.server().growthAuraSpeed(); tick++) {
             BlockState currentState = world.getBlockState(pos);
-            if (!CelestiumHoeManager.shouldApplyGrowthBoost(world, pos, currentState)) {
+            if (!CelestiumHoeHelper.isGrowthBoostedCrop(currentState)) {
                 break;
             }
 
             currentState.randomTick(world, pos, random);
+            if (world.getBlockState(pos) != currentState) {
+                grown++;
+            }
+        }
+        // Each growth step that the extra ticks made counts for the statistic of the nearest holder.
+        if (grown > 0) {
+            CelestiumHoeManager.creditGrowth(world, pos, grown);
         }
     }
 }

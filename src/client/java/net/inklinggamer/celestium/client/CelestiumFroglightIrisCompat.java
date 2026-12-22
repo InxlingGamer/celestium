@@ -38,6 +38,10 @@ public final class CelestiumFroglightIrisCompat {
     private static Method preparePipelineMethod;
     private static Field idMapItemIdMapField;
     private static Constructor<?> namespacedIdConstructor;
+    /** Iris' names for the two Celestium items and the froglight, made once instead of four times per tick. */
+    private static Object celestiumBlockItemId;
+    private static Object celestiumItemId;
+    private static Object froglightItemId;
 
     private CelestiumFroglightIrisCompat() {
     }
@@ -74,10 +78,10 @@ public final class CelestiumFroglightIrisCompat {
             Object2IntMap<Object> itemIds = asItemIds(getItemIds(worldRenderingSettings));
             Object2IntMap<Object> patchedItemIds = itemIds == null ? null : createPatchedItemIds(
                     itemIds,
-                    createNamespacedId(CELESTIUM_BLOCK_ID),
-                    createNamespacedId(PEARLESCENT_FROGLIGHT_ID),
-                    createNamespacedId(CELESTIUM_ID),
-                    createNamespacedId(PEARLESCENT_FROGLIGHT_ID)
+                    celestiumBlockItemId,
+                    froglightItemId,
+                    celestiumItemId,
+                    froglightItemId
             );
             boolean heldMappingUpdated = patchedItemIds != null && patchedItemIds != itemIds;
             if (heldMappingUpdated) {
@@ -165,10 +169,10 @@ public final class CelestiumFroglightIrisCompat {
 
         Object2IntMap<Object> patchedItemIds = createPatchedItemIds(
                 currentItemIds,
-                createNamespacedId(CELESTIUM_BLOCK_ID),
-                createNamespacedId(PEARLESCENT_FROGLIGHT_ID),
-                createNamespacedId(CELESTIUM_ID),
-                createNamespacedId(PEARLESCENT_FROGLIGHT_ID)
+                celestiumBlockItemId,
+                froglightItemId,
+                celestiumItemId,
+                froglightItemId
         );
         if (patchedItemIds == currentItemIds) {
             return false;
@@ -243,11 +247,6 @@ public final class CelestiumFroglightIrisCompat {
         return (Object2IntMap<Object>) map;
     }
 
-    private static Object createNamespacedId(String combinedId) throws ReflectiveOperationException {
-        resolveReflectionMembers();
-        return namespacedIdConstructor.newInstance(combinedId);
-    }
-
     private static void resolveReflectionMembers() throws ReflectiveOperationException {
         if (worldRenderingSettingsInstanceField != null
                 && getBlockStateIdsMethod != null
@@ -289,6 +288,11 @@ public final class CelestiumFroglightIrisCompat {
         idMapItemIdMapField = idMapClass.getDeclaredField("itemIdMap");
         idMapItemIdMapField.setAccessible(true);
 
-        namespacedIdConstructor = namespacedIdClass.getConstructor(String.class);
+        Constructor<?> namespacedIdConstructor = namespacedIdClass.getConstructor(String.class);
+        celestiumBlockItemId = namespacedIdConstructor.newInstance(CELESTIUM_BLOCK_ID);
+        celestiumItemId = namespacedIdConstructor.newInstance(CELESTIUM_ID);
+        froglightItemId = namespacedIdConstructor.newInstance(PEARLESCENT_FROGLIGHT_ID);
+        // Set last: the check at the top of this method treats it as the sign that everything is ready.
+        CelestiumFroglightIrisCompat.namespacedIdConstructor = namespacedIdConstructor;
     }
 }

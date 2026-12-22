@@ -26,6 +26,10 @@ public final class CelestiumAxeHelper {
         return stack.is(ModItems.CELESTIUM_AXE);
     }
 
+    public static boolean isActiveAxe(ItemStack stack) {
+        return CelestiumGear.isActive(stack, ModItems.CELESTIUM_AXE);
+    }
+
     public static void initializeSmithingResult(ItemStack stack, RegistryAccess registryManager) {
         if (!isCelestiumAxe(stack)) {
             return;

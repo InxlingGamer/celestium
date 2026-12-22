@@ -1,5 +1,8 @@
 package net.inklinggamer.celestium.player;
 
+import net.inklinggamer.celestium.config.CelestiumSettings;
+import net.inklinggamer.celestium.advancement.ModAdvancementActions;
+import net.inklinggamer.celestium.item.CelestiumGear;
 import net.inklinggamer.celestium.item.ModItems;
 import net.inklinggamer.celestium.mixin.EntityInvoker;
 import net.inklinggamer.celestium.network.SyncCelestiumThrustCooldownPayload;
@@ -30,6 +33,11 @@ public final class CelestiumLeggingsManager {
     private static final double THRUST_HORIZONTAL_STRENGTH = 1.2D;
     private static final double THRUST_VERTICAL_STRENGTH = 0.58D;
     private static final double STATIONARY_HORIZONTAL_SPEED_SQUARED_THRESHOLD = 1.0E-4D;
+    /** Speed added in the look direction, in blocks per tick. */
+    private static final double GLIDE_BOOST_STRENGTH = 1.0D;
+    /** A boost never makes the player faster than this (a firework rocket reaches about 1.7), unless they already were. */
+    private static final double GLIDE_BOOST_MAX_SPEED = 1.8D;
+    static final int FREQUENT_FLYER_BOOSTS = 10;
 
     private static final Map<UUID, PlayerState> STATES = new HashMap<>();
 
@@ -64,12 +72,57 @@ public final class CelestiumLeggingsManager {
         if (player.onGround()) {
             state.doubleJumpUsed = false;
         }
+        if (!player.isFallFlying()) {
+            state.glideBoostsThisFlight = 0;
+        }
 
         syncFlightPermission(player, state);
     }
 
     public static boolean isCelestiumLeggingsEquipped(Player player) {
-        return player.getItemBySlot(EquipmentSlot.LEGS).is(ModItems.CELESTIUM_LEGGINGS);
+        return CelestiumGear.isActive(player.getItemBySlot(EquipmentSlot.LEGS), ModItems.CELESTIUM_LEGGINGS);
+    }
+
+    /** The glide boost needs the Elytra Chestplate and the leggings, both active, and a glide that is already going. */
+    public static boolean canGlideBoost(Player player) {
+        return CelestiumSettings.of(player.level()).glideBoost() && player.isFallFlying()
+                && !player.isCreative()
+                && !player.isSpectator()
+                && isCelestiumLeggingsEquipped(player)
+                && CelestiumGear.isActive(player.getItemBySlot(EquipmentSlot.CHEST), ModItems.CELESTIUM_ELYTRA_CHESTPLATE);
+    }
+
+    /** Jump while gliding: a push in the look direction. Shares the cooldown of the double jump. */
+    public static void handleGlideBoost(ServerPlayer player) {
+        if (!player.isAlive() || !canGlideBoost(player)) {
+            return;
+        }
+
+        PlayerState state = STATES.computeIfAbsent(player.getUUID(), uuid -> new PlayerState());
+        ServerLevel world = player.level();
+        long worldTime = world.getGameTime();
+        if (state.cooldownEndsAt > worldTime) {
+            return;
+        }
+
+        state.cooldownEndsAt = worldTime + THRUST_COOLDOWN_TICKS;
+        SyncCelestiumThrustCooldownPayload.send(player, THRUST_COOLDOWN_TICKS);
+        // The server only knows the movement the client reported last.
+        player.setDeltaMovement(glideBoostVelocity(player.getKnownMovement(), player.getLookAngle()));
+        ((EntityInvoker) player).celestium$invokeScheduleVelocityUpdate();
+        world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0F, 1.2F);
+        world.sendParticles(ParticleTypes.FLAME, player.getX(), player.getY() + 0.5D, player.getZ(), 12, 0.2D, 0.2D, 0.2D, 0.02D);
+
+        state.glideBoostsThisFlight++;
+        if (state.glideBoostsThisFlight >= FREQUENT_FLYER_BOOSTS) {
+            ModAdvancementActions.triggerFrequentFlyer(player);
+        }
+    }
+
+    static Vec3 glideBoostVelocity(Vec3 velocity, Vec3 look) {
+        Vec3 boosted = velocity.add(look.normalize().scale(GLIDE_BOOST_STRENGTH));
+        double limit = Math.max(velocity.length(), GLIDE_BOOST_MAX_SPEED);
+        return boosted.length() > limit ? boosted.normalize().scale(limit) : boosted;
     }
 
     public static boolean hasActiveFlightPermission(Player player) {
@@ -147,7 +200,8 @@ public final class CelestiumLeggingsManager {
     }
 
     private static boolean isDoubleJumpMovementEligible(Player player) {
-        return !player.isCreative()
+        return CelestiumSettings.of(player.level()).doubleJump()
+                && !player.isCreative()
                 && !player.isSpectator()
                 && !player.isPassenger()
                 && !player.isSwimming()
@@ -322,6 +376,7 @@ public final class CelestiumLeggingsManager {
 
     private static final class PlayerState {
         private boolean doubleJumpUsed;
+        private int glideBoostsThisFlight;
         private boolean flightPermissionActive;
         private long cooldownEndsAt;
     }

@@ -3,10 +3,12 @@ package net.inklinggamer.celestium.client;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelSubmitContext;
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.inklinggamer.celestium.item.CelestiumShovelHelper;
 import net.inklinggamer.celestium.mixin.client.ClientPlayerInteractionManagerAccessor;
 import net.inklinggamer.celestium.network.ArmCelestiumShovelSlamPayload;
 import net.inklinggamer.celestium.network.ToggleCelestiumShovelAreaModePayload;
+import net.inklinggamer.celestium.player.CelestiumSlamTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.core.BlockPos;
@@ -33,9 +35,10 @@ public final class CelestiumShovelClient {
     private static BlockPos breakingCenter;
     private static Direction breakingFace;
     private static int lastBreakingStage = -1;
-    private static BlockPos trialChamberMarkerPos;
-    private static Identifier trialChamberMarkerDimensionId;
-    private static int trialChamberMarkerRemainingTicks;
+    private static Identifier slamTarget;
+    private static BlockPos slamMarkerPos;
+    private static Identifier slamMarkerDimensionId;
+    private static int slamMarkerRemainingTicks;
 
     private CelestiumShovelClient() {
     }
@@ -54,7 +57,7 @@ public final class CelestiumShovelClient {
             clearOutline();
             clearBreakingState();
             clearBreakingAnimation(client);
-            clearTrialChamberMarker();
+            clearSlamMarker();
             return;
         }
 
@@ -75,16 +78,16 @@ public final class CelestiumShovelClient {
         }
         updateOutline(client);
         updateBreakingAnimation(client);
-        tickTrialChamberMarker(client);
+        tickSlamMarker(client);
     }
 
     public static void render(LevelSubmitContext context) {
         CelestiumPickaxeOutlineRenderer.render(context, outlinePositions);
-        CelestiumTrialChamberMarkerRenderer.render(context, trialChamberMarkerPos);
+        CelestiumTrialChamberMarkerRenderer.render(context, slamMarkerPos, slamTarget);
     }
 
     public static boolean handleRightClickToggle(Minecraft client) {
-        if (client.player == null || client.level == null || client.gameMode == null) {
+        if (!CelestiumSettings.client().areaMining() || client.player == null || client.level == null || client.gameMode == null) {
             return false;
         }
 
@@ -192,9 +195,18 @@ public final class CelestiumShovelClient {
     }
 
     public static void syncTrialChamberMarker(BlockPos pos, Identifier dimensionId, int durationTicks) {
-        trialChamberMarkerPos = pos.immutable();
-        trialChamberMarkerDimensionId = dimensionId;
-        trialChamberMarkerRemainingTicks = durationTicks;
+        syncSlamTarget(pos, dimensionId, durationTicks, CelestiumSlamTarget.TRIAL_CHAMBER);
+    }
+
+    public static void syncSlamTarget(BlockPos pos, Identifier dimensionId, int durationTicks, CelestiumSlamTarget target) {
+        syncSlamTarget(pos, dimensionId, durationTicks, target.id());
+    }
+
+    public static void syncSlamTarget(BlockPos pos, Identifier dimensionId, int durationTicks, Identifier target) {
+        slamTarget = target;
+        slamMarkerPos = pos.immutable();
+        slamMarkerDimensionId = dimensionId;
+        slamMarkerRemainingTicks = durationTicks;
     }
 
     private static void updateSlamSequence(Minecraft client) {
@@ -218,9 +230,9 @@ public final class CelestiumShovelClient {
             slamSneakPrimed = true;
         }
 
+        // Mining stays off until the button is released, or holding it would dig up the landing spot.
         if (onGround) {
             resetSlamSequence();
-            slamMiningSuppressed = false;
         }
 
         wasOnGround = onGround;
@@ -307,21 +319,21 @@ public final class CelestiumShovelClient {
         }
     }
 
-    private static void tickTrialChamberMarker(Minecraft client) {
-        if (trialChamberMarkerRemainingTicks <= 0 || trialChamberMarkerPos == null) {
-            clearTrialChamberMarker();
+    private static void tickSlamMarker(Minecraft client) {
+        if (slamMarkerRemainingTicks <= 0 || slamMarkerPos == null) {
+            clearSlamMarker();
             return;
         }
 
-        if (trialChamberMarkerDimensionId != null
-                && !client.level.dimension().identifier().equals(trialChamberMarkerDimensionId)) {
-            clearTrialChamberMarker();
+        if (slamMarkerDimensionId != null
+                && !client.level.dimension().identifier().equals(slamMarkerDimensionId)) {
+            clearSlamMarker();
             return;
         }
 
-        trialChamberMarkerRemainingTicks--;
-        if (trialChamberMarkerRemainingTicks <= 0) {
-            clearTrialChamberMarker();
+        slamMarkerRemainingTicks--;
+        if (slamMarkerRemainingTicks <= 0) {
+            clearSlamMarker();
         }
     }
 
@@ -340,10 +352,11 @@ public final class CelestiumShovelClient {
         lastBreakingStage = -1;
     }
 
-    private static void clearTrialChamberMarker() {
-        trialChamberMarkerPos = null;
-        trialChamberMarkerDimensionId = null;
-        trialChamberMarkerRemainingTicks = 0;
+    private static void clearSlamMarker() {
+        slamTarget = null;
+        slamMarkerPos = null;
+        slamMarkerDimensionId = null;
+        slamMarkerRemainingTicks = 0;
     }
 
     private static void resetSlamSequence() {
@@ -363,12 +376,13 @@ public final class CelestiumShovelClient {
         outlinePositions.clear();
         breakingAnimationPositions.clear();
         lastBreakingStage = -1;
-        clearTrialChamberMarker();
+        clearSlamMarker();
     }
 
     private static boolean celestium$canUseAreaMining(Minecraft client) {
         return client.player != null
-                && CelestiumShovelHelper.isCelestiumShovel(client.player.getMainHandItem())
+                && CelestiumShovelHelper.isActiveShovel(client.player.getMainHandItem())
+                && CelestiumSettings.client().areaMining()
                 && CelestiumShovelHelper.isAreaMiningEnabled(client.player.getMainHandItem());
     }
 

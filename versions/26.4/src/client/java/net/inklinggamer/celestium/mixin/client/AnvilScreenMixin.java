@@ -1,5 +1,7 @@
 package net.inklinggamer.celestium.mixin.client;
 
+import net.inklinggamer.celestium.config.CelestiumSettings;
+import net.inklinggamer.celestium.item.CelestiumAnvilLimit;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Constant;
@@ -14,6 +16,6 @@ public abstract class AnvilScreenMixin {
             expect = 1
     )
     private int celestium$removeTooExpensiveTextLimit(int vanillaLimit) {
-        return Integer.MAX_VALUE;
+        return CelestiumAnvilLimit.get(CelestiumSettings.client(), ((AnvilScreen) (Object) this).getMenu(), vanillaLimit);
     }
 }

@@ -17,13 +17,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class VisionSectionMixin implements VisionOreCache.Section {
     @Unique private long celestium$visionRevision;
     public Object identity() { return this; }
-    public long revision() { return celestium$visionRevision; }
+    public long revision() { return celestium$visionRevision + ((long) CelestiumOrePalette.revision() << 32); }
     public boolean mayHaveOres() {
         LevelChunkSection section = (LevelChunkSection) (Object) this;
-        return !section.hasOnlyAir() && section.maybeHas(state -> CelestiumOrePalette.getColor(state.getBlock()) != null);
+        return !section.hasOnlyAir() && section.maybeHas(state -> CelestiumOrePalette.getVisibleColor(state.getBlock()) != null);
     }
     public int colorAt(int x, int y, int z) {
-        OreColor color = CelestiumOrePalette.getColor(((LevelChunkSection) (Object) this).getBlockState(x, y, z).getBlock());
+        OreColor color = CelestiumOrePalette.getVisibleColor(((LevelChunkSection) (Object) this).getBlockState(x, y, z).getBlock());
         return color == null ? 0 : 0xff000000 | color.red() << 16 | color.green() << 8 | color.blue();
     }
 

@@ -1,5 +1,8 @@
 package net.inklinggamer.celestium.player;
 
+import net.inklinggamer.celestium.config.CelestiumSettings;
+import net.inklinggamer.celestium.advancement.ModAdvancementActions;
+import net.inklinggamer.celestium.item.CelestiumGear;
 import net.inklinggamer.celestium.item.ModItems;
 import net.inklinggamer.celestium.mixin.EntityInvoker;
 import net.inklinggamer.celestium.network.SyncCelestiumWallClimbStatePayload;
@@ -30,6 +33,7 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class CelestiumBootsManager {
+    private static final double ADVANCEMENT_CLIMB_HEIGHT = 30.0D;
     private static final float WALL_CLIMB_SOUND_VOLUME_MULTIPLIER = 1.15F;
     private static final double WALL_CLIMB_SPEED = 0.2D;
     private static final double WALL_STRAFE_SPEED = 0.12D;
@@ -59,7 +63,7 @@ public final class CelestiumBootsManager {
     }
 
     public static void tickPlayer(ServerPlayer player) {
-        if (!player.isAlive()) {
+        if (!CelestiumSettings.server().wallClimb() || !player.isAlive()) {
             resetPlayerState(player);
             return;
         }
@@ -85,8 +89,14 @@ public final class CelestiumBootsManager {
         syncWallClimbState(player, state, motion);
 
         if (!motion.active()) {
+            state.lowestClimbY = Double.MAX_VALUE;
             resetWallClimbSoundState(state);
             return;
+        }
+
+        state.lowestClimbY = Math.min(state.lowestClimbY, player.getY());
+        if (player.getY() - state.lowestClimbY >= ADVANCEMENT_CLIMB_HEIGHT) {
+            ModAdvancementActions.triggerWhoNeedsLadders(player);
         }
 
         applyWallMovement(player, motion.velocity());
@@ -94,10 +104,13 @@ public final class CelestiumBootsManager {
     }
 
     public static boolean isCelestiumBootsEquipped(Player player) {
-        return player.getItemBySlot(EquipmentSlot.FEET).is(ModItems.CELESTIUM_BOOTS);
+        return CelestiumGear.isActive(player.getItemBySlot(EquipmentSlot.FEET), ModItems.CELESTIUM_BOOTS);
     }
 
     public static void setWallClimbInput(ServerPlayer player, boolean sneakHeld, boolean forwardHeld, boolean backwardHeld, boolean leftHeld, boolean rightHeld) {
+        if (!CelestiumSettings.server().wallClimb()) {
+            return;
+        }
         PlayerState state = STATES.computeIfAbsent(player.getUUID(), uuid -> new PlayerState());
         state.sneakKeyHeld = sneakHeld;
         state.forwardKeyHeld = forwardHeld;
@@ -107,6 +120,7 @@ public final class CelestiumBootsManager {
 
         if (!sneakHeld) {
             state.wallClimbing = false;
+            state.lowestClimbY = Double.MAX_VALUE;
             state.wallDirection = null;
             state.wallStrafeBasis = null;
             resetWallClimbSoundState(state);
@@ -184,7 +198,7 @@ public final class CelestiumBootsManager {
     }
 
     private static Direction resolveWallDirection(Player player, Direction preferredDirection, boolean continuingWallClimb) {
-        if (!isCelestiumBootsEquipped(player)
+        if (!CelestiumSettings.of(player.level()).wallClimb() || !isCelestiumBootsEquipped(player)
                 || !player.isAlive()
                 || player.isSpectator()
                 || !isSneakKeyHeld(player)
@@ -656,6 +670,8 @@ public final class CelestiumBootsManager {
         private boolean leftKeyHeld;
         private boolean rightKeyHeld;
         private boolean wallClimbing;
+        /** The lowest point of the climb that is going on. */
+        private double lowestClimbY = Double.MAX_VALUE;
         private Direction wallDirection;
         private Vec3 wallStrafeBasis;
         private BlockPos lastWallClimbSoundPos;

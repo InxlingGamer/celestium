@@ -1,5 +1,7 @@
 package net.inklinggamer.celestium.player;
 
+import net.minecraft.world.phys.Vec3;
+
 public final class CelestiumLeggingsManagerTest {
     private CelestiumLeggingsManagerTest() {
     }
@@ -10,6 +12,27 @@ public final class CelestiumLeggingsManagerTest {
         assertCreativePlayersKeepVanillaFlight();
         assertCreativeUnequipPreservesFlight();
         assertCreativeFlightToggleBypassesCelestiumInterception();
+        assertGlideBoost();
+    }
+
+    private static void assertGlideBoost() {
+        Vec3 east = new Vec3(1.0D, 0.0D, 0.0D);
+        assertClose("From a slow glide the boost adds 1 block per tick forward", 1.5D,
+                CelestiumLeggingsManager.glideBoostVelocity(new Vec3(0.5D, 0.0D, 0.0D), east).x);
+        assertClose("The look direction counts, not its length", 1.5D,
+                CelestiumLeggingsManager.glideBoostVelocity(new Vec3(0.5D, 0.0D, 0.0D), east.scale(3.0D)).x);
+        assertClose("The boost stops at 1.8 blocks per tick", 1.8D,
+                CelestiumLeggingsManager.glideBoostVelocity(new Vec3(1.5D, 0.0D, 0.0D), east).length());
+        Vec3 diving = new Vec3(0.0D, -2.5D, 0.0D);
+        Vec3 steered = CelestiumLeggingsManager.glideBoostVelocity(diving, east);
+        assertClose("A faster dive keeps its speed", 2.5D, steered.length());
+        assertTrue("and turns toward the look direction", steered.x > 0.5D);
+    }
+
+    private static void assertClose(String message, double expected, double actual) {
+        if (Math.abs(expected - actual) > 1.0E-6D) {
+            throw new AssertionError(message + ": expected " + expected + ", got " + actual);
+        }
     }
 
     private static void assertSurvivalFlightPermissionGrantAndRevoke() {

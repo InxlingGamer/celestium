@@ -9,9 +9,13 @@
 		"ClientPlayerInteractionManagerAccessor",
 		"ClientPlayerInteractionManagerMixin",
 		"HandledScreenAccessor",
+		"InventoryKeyMixin",
 		"LivingEntityClientMixin",
 		"MinecraftClientMixin",
 		"PlayerEntityClientMixin",
+		"SkinCustomizationScreenMixin",
+		"StatsGeneralEntryAccessor",
+		"StatsGeneralListMixin",
         "VisionSectionMixin"
 	],
 	"injectors": {

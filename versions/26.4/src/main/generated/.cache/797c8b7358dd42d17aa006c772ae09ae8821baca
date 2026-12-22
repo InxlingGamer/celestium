@@ -1,7 +1,10 @@
 // 26.4	-999999999-01-01T00:00:00	Celestium Ascension/Tags for minecraft:block
-809bb8fa2c3484afac1c2329c36784f2e376a1bd data/celestium/tags/block/celestium_hoe_supported_crops.json
+94472de95dfdf556c2c09b26171b54fc3a2326e6 data/celestium/tags/block/celestium_hoe_supported_crops.json
 e6ff20636b51b9f60310dbc4486080774eb843e3 data/celestium/tags/block/celestium_shovel_area_mineable.json
 35133e95f1c8fdd7a1c21afcc231fc0bffefb9a8 data/celestium/tags/block/incorrect_for_celestium_tool.json
+e6ff20636b51b9f60310dbc4486080774eb843e3 data/celestium/tags/block/shovel_bonus_drops.json
+50f40da8dc75281783431d102df4c03a64d658ad data/celestium/tags/block/tree_crowns.json
+11cce3a6df607bbc571cf3e2aac42461741e099f data/celestium/tags/block/tree_trunks.json
 e53f83a2dc4e4b64800265fd167e8713cc601b35 data/minecraft/tags/block/incorrect_for_diamond_tool.json
 e53f83a2dc4e4b64800265fd167e8713cc601b35 data/minecraft/tags/block/mineable/pickaxe.json
 e53f83a2dc4e4b64800265fd167e8713cc601b35 data/minecraft/tags/block/needs_diamond_tool.json

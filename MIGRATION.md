@@ -1,6 +1,6 @@
-# Updating a world to Celestium 1.2.0
+# Updating a world to Celestium 1.3.0
 
-Worlds from Celestium 1.1.0, 1.1.1 and 1.1.2 were tested with 1.2.0 on Minecraft 26.2, 26.3 and 26.4. A world opened in a newer Minecraft version cannot go back to an older one.
+Worlds from Celestium 1.1.0, 1.1.1 and 1.1.2 were tested with 1.3.0 on Minecraft 26.2, 26.3 and 26.4, and worlds from 1.2.0 on 26.1.2, 26.2, 26.3 and 26.4. 1.3.0 saves a few new things: with each player the time of the last ground slam and the five Celestium statistics; with each dimension the loose earth blocks that players placed (`celestium:placed_earth`, so they give no shovel bonus drops); and on a falling sand or gravel block whether a player placed it. Blocks placed before 1.3.0 count as natural. A world opened in a newer Minecraft version cannot go back to an older one.
 
 ## Before upgrading
 

@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.inklinggamer.celestium.Celestium;
 import net.inklinggamer.celestium.player.CelestiumShovelManager;
+import net.inklinggamer.celestium.util.SwitchSound;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -27,6 +28,7 @@ public record ToggleCelestiumShovelAreaModePayload() implements CustomPacketPayl
                     }
 
                     boolean enabled = CelestiumShovelManager.toggleAreaMining(context.player());
+                    SwitchSound.play(context.player(), enabled);
                     context.player().sendOverlayMessage(Component.translatable(
                             enabled
                                     ? "message.celestium.celestium_shovel_area_enabled"

@@ -253,9 +253,9 @@ public final class CelestiumPickaxeFeatureTest {
                 "boolean veinMiningActivated = !veinTargets.isEmpty();"
         );
         assertContains(
-                "The pickaxe manager should require the captured tool to be the Celestium pickaxe and reject sneaking",
+                "The pickaxe manager should require the captured tool to be an active Celestium pickaxe and reject sneaking",
                 managerSource,
-                "CelestiumPickaxeHelper.isCelestiumPickaxe(breakingTool)"
+                "CelestiumPickaxeHelper.isActivePickaxe(breakingTool),\n                player.isShiftKeyDown()"
         );
         assertContains(
                 "Vein target discovery should receive the captured pre-break tool instead of trusting the live main hand",
@@ -263,9 +263,9 @@ public final class CelestiumPickaxeFeatureTest {
                 "player.gameMode.getGameModeForPlayer(),\n                breakingTool"
         );
         assertContains(
-                "The helper should independently reject every non-Celestium breaking-tool snapshot",
+                "The helper should independently reject dormant and non-Celestium breaking-tool snapshots",
                 helperSource,
-                "if (!isCelestiumPickaxe(breakingTool)"
+                "if (!isActivePickaxe(breakingTool)"
         );
         assertContains(
                 "Ore suitability should be checked with the captured Celestium pickaxe snapshot",
@@ -290,7 +290,7 @@ public final class CelestiumPickaxeFeatureTest {
         assertContains(
                 "The server interaction mixin should capture the tool before the break",
                 interactionMixinSource.substring(0, interactionMixinSource.indexOf("original.call(pos)")),
-                "ItemStack breakingTool = this.player.getMainHandItem().copy();"
+                "ItemStack breakingTool = celestiumTool ? heldTool.copy() : ItemStack.EMPTY;"
         );
         assertContains(
                 "The server interaction mixin should pass the captured state and tool into the pickaxe manager",

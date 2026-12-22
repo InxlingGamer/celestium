@@ -1,26 +1,34 @@
 package net.inklinggamer.celestium.player;
 
-import com.mojang.datafixers.util.Pair;
+import com.mojang.serialization.Codec;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.inklinggamer.celestium.Celestium;
+import net.inklinggamer.celestium.advancement.ModAdvancementActions;
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.inklinggamer.celestium.item.CelestiumShovelHelper;
-import net.inklinggamer.celestium.network.SyncCelestiumTrialChamberMarkerPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumSlamCooldownPayload;
+import net.inklinggamer.celestium.network.SyncCelestiumSlamTargetPayload;
+import net.inklinggamer.celestium.world.CelestiumPlacedEarthState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.phys.HitResult;
 import org.jspecify.annotations.Nullable;
@@ -34,16 +42,31 @@ public final class CelestiumShovelManager {
     private static final ThreadLocal<Boolean> AREA_BREAK_IN_PROGRESS = ThreadLocal.withInitial(() -> false);
 
     private static final int SLAM_MINING_SUPPRESSION_TICKS = 6;
-    private static final int TRIAL_CHAMBER_MARKER_DURATION_TICKS = 1200;
-    private static final int TRIAL_CHAMBER_SEARCH_RADIUS_CHUNKS = 512;
-    private static final float RAW_GOLD_DROP_CHANCE = 0.05F;
-    private static final float RAW_IRON_DROP_CHANCE = 0.03F;
-    private static final float DIAMOND_DROP_CHANCE = 0.003F;
+    private static final int SLAM_MARKER_DURATION_TICKS = 1200;
+    private static final int SLAM_SEARCH_RADIUS_CHUNKS = 512;
+    static final float RAW_GOLD_DROP_CHANCE = 0.025F;
+    static final float RAW_IRON_DROP_CHANCE = 0.015F;
+    static final float DIAMOND_DROP_CHANCE = 0.003F;
     private static final DustParticleOptions SLAM_PARTICLE = new DustParticleOptions(0xFF59C0, 1.75F);
+
+    /** Game time of the player's last slam. Saved with the player, so the cooldown survives relogging and death. */
+    private static final AttachmentType<Long> LAST_SLAM = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(Celestium.MOD_ID, "last_ground_slam"),
+            builder -> builder.persistent(Codec.LONG).copyOnDeath()
+    );
+    // A chunk can unload while placed sand or gravel is falling.
+    private static final AttachmentType<Boolean> PLAYER_PLACED = AttachmentRegistry.create(
+            Identifier.fromNamespaceAndPath(Celestium.MOD_ID, "player_placed"),
+            builder -> builder.persistent(Codec.BOOL)
+    );
 
     private static final Map<UUID, PlayerState> STATES = new HashMap<>();
 
     private CelestiumShovelManager() {
+    }
+
+    /** Register both attachments before Fabric loads saved entities. */
+    public static void register() {
     }
 
     /** Player and mob data must not carry over into the next world. */
@@ -84,11 +107,12 @@ public final class CelestiumShovelManager {
     }
 
     public static boolean isHoldingCelestiumShovel(ServerPlayer player) {
-        return CelestiumShovelHelper.isCelestiumShovel(player.getMainHandItem());
+        return CelestiumShovelHelper.isActiveShovel(player.getMainHandItem());
     }
 
     public static boolean isAreaMiningEnabled(ServerPlayer player) {
-        return CelestiumShovelHelper.isAreaMiningEnabled(player.getMainHandItem());
+        return CelestiumSettings.server().areaMining() && isHoldingCelestiumShovel(player)
+                && CelestiumShovelHelper.isAreaMiningEnabled(player.getMainHandItem());
     }
 
     public static HitResult getCurrentTarget(ServerPlayer player) {
@@ -96,7 +120,7 @@ public final class CelestiumShovelManager {
     }
 
     public static boolean canToggleAreaMining(ServerPlayer player, HitResult hitResult) {
-        return CelestiumShovelHelper.canToggleAreaMining(
+        return CelestiumSettings.server().areaMining() && CelestiumShovelHelper.canToggleAreaMining(
                 player,
                 player.level(),
                 hitResult,
@@ -124,7 +148,7 @@ public final class CelestiumShovelManager {
             return;
         }
 
-        if (!isHoldingCelestiumShovel(player) || !isValidMiningTarget(player, pos)) {
+        if (!CelestiumSettings.server().areaMining() || !isHoldingCelestiumShovel(player) || !isValidMiningTarget(player, pos)) {
             clearMiningSelection(player);
             return;
         }
@@ -157,9 +181,40 @@ public final class CelestiumShovelManager {
         }
 
         clearMiningSelection(player);
+        int cooldown = getSlamCooldown(player);
+        if (cooldown > 0) {
+            SyncCelestiumSlamCooldownPayload.send(player, cooldown);
+            player.sendOverlayMessage(Component.translatable("message.celestium.celestium_shovel_slam_cooldown", (cooldown + 19) / 20));
+            return false;
+        }
+
         state.slamArmed = true;
         state.slamSearchActive = true;
         return true;
+    }
+
+    /** Ticks until the next slam, 0 when it is ready. */
+    public static int getSlamCooldown(ServerPlayer player) {
+        Long lastSlam = player.getAttached(LAST_SLAM);
+        long passed = lastSlam == null ? -1 : player.level().getGameTime() - lastSlam;
+        int cooldown = CelestiumSettings.server().groundSlamCooldown() * 20;
+        // A slam in the future comes from player data of another world.
+        return passed < 0 || passed >= cooldown ? 0 : (int) (cooldown - passed);
+    }
+
+    public static void onBlockPlaced(ServerLevel level, BlockPos pos, BlockState placedState) {
+        CelestiumPlacedEarthState.get(level).set(pos, CelestiumShovelHelper.isLooseEarthBlock(placedState));
+    }
+
+    public static void onBlockStartsFalling(ServerLevel level, BlockPos pos, FallingBlockEntity entity) {
+        if (CelestiumPlacedEarthState.get(level).remove(pos)) {
+            entity.setAttached(PLAYER_PLACED, true);
+        }
+    }
+
+    public static void onFallingBlockLands(ServerLevel level, BlockPos pos, BlockState landedState, FallingBlockEntity entity) {
+        boolean placed = Boolean.TRUE.equals(entity.getAttached(PLAYER_PLACED));
+        CelestiumPlacedEarthState.get(level).set(pos, placed && CelestiumShovelHelper.isLooseEarthBlock(landedState));
     }
 
     public static void onBlockBroken(
@@ -170,7 +225,9 @@ public final class CelestiumShovelManager {
             @Nullable BlockEntity brokenBlockEntity,
             ItemStack breakingTool
     ) {
-        trySpawnBonusDrops(player, centerPos, brokenState, brokenBlockEntity, breakingTool);
+        if (!CelestiumPlacedEarthState.get((ServerLevel) player.level()).remove(centerPos)) {
+            trySpawnBonusDrops(player, centerPos, brokenState, brokenBlockEntity, breakingTool);
+        }
 
         if (AREA_BREAK_IN_PROGRESS.get()) {
             return;
@@ -270,7 +327,7 @@ public final class CelestiumShovelManager {
         if (player.isCreative()
                 || brokenState == null
                 || brokenState.isAir()
-                || !CelestiumShovelHelper.isCelestiumShovel(breakingTool)
+                || !CelestiumShovelHelper.isActiveShovel(breakingTool)
                 || !CelestiumShovelHelper.isLooseEarthBlock(brokenState)) {
             return;
         }
@@ -336,6 +393,8 @@ public final class CelestiumShovelManager {
         ServerLevel world = (ServerLevel) player.level();
         clearMiningSelection(player);
         state.startMiningSuppression();
+        player.setAttached(LAST_SLAM, world.getGameTime());
+        SyncCelestiumSlamCooldownPayload.send(player, getSlamCooldown(player));
 
         world.playSound(
                 null,
@@ -359,28 +418,39 @@ public final class CelestiumShovelManager {
                 0.02D
         );
 
-        HolderSet<Structure> trialChambers = HolderSet.direct(
-                world.registryAccess().lookupOrThrow(Registries.STRUCTURE)
-                        .wrapAsHolder(world.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValueOrThrow(BuiltinStructures.TRIAL_CHAMBERS))
-        );
-        Pair<BlockPos, ?> locatedTrialChamber = world.getChunkSource().getGenerator().findNearestMapStructure(
+        var structures = world.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        var tag = CelestiumSlamTarget.choose(world.dimension().identifier(), player.blockPosition().getY(),
+                key -> structures.get(key).isPresent());
+        HolderSet<Structure> candidates = structures.get(tag).orElseGet(() -> HolderSet.emptyNamed(structures, tag));
+        if (candidates.size() == 0) {
+            player.sendOverlayMessage(CelestiumSlamTarget.notFound(candidates));
+            return;
+        }
+        var located = world.getChunkSource().getGenerator().findNearestMapStructure(
                 world,
-                trialChambers,
+                candidates,
                 player.blockPosition(),
-                TRIAL_CHAMBER_SEARCH_RADIUS_CHUNKS,
-                false
+                SLAM_SEARCH_RADIUS_CHUNKS,
+                false // Include structures the player has already entered.
         );
-        BlockPos trialChamberPos = locatedTrialChamber == null ? null : locatedTrialChamber.getFirst();
-        if (trialChamberPos == null) {
-            player.sendOverlayMessage(Component.translatable("message.celestium.celestium_shovel_trial_chamber_not_found"));
+        if (located == null || located.getFirst() == null) {
+            player.sendOverlayMessage(CelestiumSlamTarget.notFound(candidates));
             return;
         }
 
-        SyncCelestiumTrialChamberMarkerPayload.send(
+        Identifier target = located.getSecond().unwrapKey().orElseThrow().identifier();
+        CelestiumStatistics.add(player, CelestiumStatistics.Stat.STRUCTURES_FOUND, 1);
+        if (target.equals(CelestiumSlamTarget.TRIAL_CHAMBER.id())) {
+            ModAdvancementActions.triggerXMarksTheChamber(player);
+        } else if (target.equals(CelestiumSlamTarget.ANCIENT_CITY.id())) {
+            ModAdvancementActions.triggerSoundingTheDepths(player);
+        }
+        SyncCelestiumSlamTargetPayload.send(
                 player,
-                trialChamberPos,
+                located.getFirst(),
                 world.dimension().identifier(),
-                TRIAL_CHAMBER_MARKER_DURATION_TICKS
+                SLAM_MARKER_DURATION_TICKS,
+                target
         );
     }
 

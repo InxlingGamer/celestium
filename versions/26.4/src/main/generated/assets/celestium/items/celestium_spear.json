@@ -1,25 +1,51 @@
 {
   "model": {
-    "type": "minecraft:select",
-    "cases": [
-      {
-        "model": {
-          "type": "minecraft:model",
-          "model": "celestium:item/celestium_spear"
-        },
-        "when": [
-          "gui",
-          "ground",
-          "fixed",
-          "on_shelf"
-        ]
-      }
-    ],
-    "fallback": {
-      "type": "minecraft:model",
-      "model": "celestium:item/celestium_spear_in_hand"
+    "type": "minecraft:condition",
+    "on_false": {
+      "type": "minecraft:select",
+      "cases": [
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "celestium:item/celestium_spear"
+          },
+          "when": [
+            "gui",
+            "ground",
+            "fixed",
+            "on_shelf"
+          ]
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "celestium:item/celestium_spear_in_hand"
+      },
+      "property": "minecraft:display_context"
     },
-    "property": "minecraft:display_context"
+    "on_true": {
+      "type": "minecraft:select",
+      "cases": [
+        {
+          "model": {
+            "type": "minecraft:model",
+            "model": "celestium:item/celestium_spear_dormant"
+          },
+          "when": [
+            "gui",
+            "ground",
+            "fixed",
+            "on_shelf"
+          ]
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "celestium:item/celestium_spear_in_hand_dormant"
+      },
+      "property": "minecraft:display_context"
+    },
+    "property": "minecraft:broken"
   },
   "swap_animation_scale": 1.95
 }

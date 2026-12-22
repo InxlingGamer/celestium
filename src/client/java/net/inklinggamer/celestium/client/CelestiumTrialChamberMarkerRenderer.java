@@ -1,63 +1,53 @@
 package net.inklinggamer.celestium.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.inklinggamer.celestium.client.xray.CelestiumXrayIrisCompat;
+import net.inklinggamer.celestium.player.CelestiumSlamTarget;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.blockentity.BeaconRenderer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
+/** Draws the beacon beam for every Ground Slam target. */
 public final class CelestiumTrialChamberMarkerRenderer {
-    private static final float RADIUS = 0.325F;
-    private static final float LINE_WIDTH = 3.5F;
-    private static final int RED = 255;
-    private static final int GREEN = 100;
-    private static final int BLUE = 200;
+    private static final float THICKNESS = 2.0F;
+    private static final int ANIMATION_TICKS = 40;
+    private static final int PIECE_HEIGHT = 16;
 
     private CelestiumTrialChamberMarkerRenderer() {
     }
 
-    public static void render(LevelRenderContext context, BlockPos pos) {
+    public static void render(LevelRenderContext context, BlockPos pos, Identifier target) {
         Minecraft client = Minecraft.getInstance();
-        if (pos == null || client.level == null) {
+        var camera = context.levelState().cameraRenderState;
+        CelestiumTrialChamberLabel.update(pos, camera, target);
+        if (pos == null || client.level == null || CelestiumXrayIrisCompat.isShadowPass()) {
             return;
         }
 
-        float minY = client.level.getMinY();
-        float maxY = client.level.getMaxY() + 1.0F;
-        float centerX = pos.getX() + 0.5F;
-        float centerZ = pos.getZ() + 0.5F;
-        Vec3 cameraPos = context.levelState().cameraRenderState.pos;
+        Vec3 cameraPos = camera.pos;
+        double distance = CelestiumTrialChamberLabel.distance(pos, cameraPos);
+        double drawn = CelestiumTrialChamberLabel.drawnDistance(distance, client.options.getEffectiveRenderDistance());
+        double closer = distance > 0.0D ? drawn / distance : 1.0D;
+        float scale = THICKNESS * CelestiumTrialChamberLabel.beamScale(drawn);
+        float time = Math.floorMod(client.level.getGameTime(), ANIMATION_TICKS) + client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         PoseStack poseStack = context.poseStack();
 
         poseStack.pushPose();
-        poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-        context.submitNodeCollector().submitCustomGeometry(poseStack, RenderTypes.linesTranslucent(),
-                (pose, consumer) -> drawBeam(pose, consumer, centerX, minY, centerZ, maxY));
+        // The game's beam is centered on the middle of the block, half a block from its corner.
+        poseStack.translate(
+                (pos.getX() + 0.5D - cameraPos.x) * closer - 0.5D,
+                client.level.getMinY() - cameraPos.y,
+                (pos.getZ() + 0.5D - cameraPos.z) * closer - 0.5D);
+        // In short pieces: some shader packs calculate fog only at the ends of each piece, and would hide one long beam.
+        int beamColor = CelestiumSlamTarget.colors(target).beam();
+        for (int bottom = 0; bottom < client.level.getHeight(); bottom += PIECE_HEIGHT) {
+            BeaconRenderer.submitBeaconBeam(poseStack, context.submitNodeCollector(), BeaconRenderer.BEAM_LOCATION,
+                    1.0F, time, bottom, PIECE_HEIGHT, beamColor,
+                    BeaconRenderer.SOLID_BEAM_RADIUS * scale, BeaconRenderer.BEAM_GLOW_RADIUS * scale);
+        }
         poseStack.popPose();
-    }
-
-    private static void drawBeam(PoseStack.Pose pose, VertexConsumer consumer, float centerX, float minY, float centerZ, float maxY) {
-        float minX = centerX - RADIUS;
-        float maxX = centerX + RADIUS;
-        float minZ = centerZ - RADIUS;
-        float maxZ = centerZ + RADIUS;
-
-        line(pose, consumer, minX, minY, minZ, minX, maxY, minZ);
-        line(pose, consumer, maxX, minY, minZ, maxX, maxY, minZ);
-        line(pose, consumer, maxX, minY, maxZ, maxX, maxY, maxZ);
-        line(pose, consumer, minX, minY, maxZ, minX, maxY, maxZ);
-        line(pose, consumer, minX, minY, minZ, maxX, minY, maxZ);
-        line(pose, consumer, maxX, minY, minZ, minX, minY, maxZ);
-        line(pose, consumer, minX, maxY, minZ, maxX, maxY, maxZ);
-        line(pose, consumer, maxX, maxY, minZ, minX, maxY, maxZ);
-    }
-
-    private static void line(PoseStack.Pose pose, VertexConsumer consumer, float startX, float startY, float startZ, float endX, float endY, float endZ) {
-        Vector3f direction = new Vector3f(endX - startX, endY - startY, endZ - startZ).normalize();
-        consumer.addVertex(pose, startX, startY, startZ).setColor(RED, GREEN, BLUE, 255).setNormal(pose, direction).setLineWidth(LINE_WIDTH);
-        consumer.addVertex(pose, endX, endY, endZ).setColor(RED, GREEN, BLUE, 255).setNormal(pose, direction).setLineWidth(LINE_WIDTH);
     }
 }

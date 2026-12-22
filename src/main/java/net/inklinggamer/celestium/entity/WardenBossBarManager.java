@@ -2,6 +2,7 @@ package net.inklinggamer.celestium.entity;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.inklinggamer.celestium.config.CelestiumSettings;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.monster.warden.Warden;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 public final class WardenBossBarManager {
@@ -64,7 +66,7 @@ public final class WardenBossBarManager {
     }
 
     private static void handleEntityLoad(Entity entity, ServerLevel world) {
-        if (!(entity instanceof Warden warden)) {
+        if (!(entity instanceof Warden warden) || !CelestiumSettings.server().wardenChanges()) {
             return;
         }
 
@@ -93,7 +95,7 @@ public final class WardenBossBarManager {
     }
 
     private static void handleAfterDeath(LivingEntity entity, net.minecraft.world.damagesource.DamageSource damageSource) {
-        if (!(entity instanceof Warden warden)) {
+        if (!(entity instanceof Warden warden) || !CelestiumSettings.server().wardenChanges()) {
             return;
         }
 
@@ -114,6 +116,8 @@ public final class WardenBossBarManager {
         private double y;
         private double z;
         private Component name;
+        private Component customName;
+        private boolean hadTeam;
         private int deathGraceTicksRemaining;
 
         private TrackedWarden(Warden warden, ServerLevel world) {
@@ -162,8 +166,15 @@ public final class WardenBossBarManager {
             this.x = this.warden.getX();
             this.y = this.warden.getY();
             this.z = this.warden.getZ();
-            this.name = this.warden.getDisplayName();
-            this.bossBar.setName(this.name);
+            // The name depends only on the custom name and the team, so it is built again only when one of them may have changed.
+            Component customName = this.warden.getCustomName();
+            boolean hasTeam = this.warden.getTeam() != null;
+            if (hasTeam || this.hadTeam || !Objects.equals(customName, this.customName)) {
+                this.customName = customName;
+                this.name = this.warden.getDisplayName();
+                this.bossBar.setName(this.name);
+            }
+            this.hadTeam = hasTeam;
             this.bossBar.setProgress(this.warden.isAlive() ? getBossBarPercent(this.warden.getHealth(), this.warden.getMaxHealth()) : 0.0F);
         }
 

@@ -38,6 +38,8 @@ public final class CelestiumMixinTargetTest {
             "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;",
             "Lorg/spongepowered/asm/mixin/injection/ModifyConstant;",
             "Lorg/spongepowered/asm/mixin/injection/ModifyVariable;",
+            "Lcom/llamalad7/mixinextras/injector/ModifyExpressionValue;",
+            "Lcom/llamalad7/mixinextras/injector/wrapoperation/WrapOperation;",
             "Lcom/llamalad7/mixinextras/injector/wrapmethod/WrapMethod;"
     );
     private static final String MODIFY_CONSTANT = "Lorg/spongepowered/asm/mixin/injection/ModifyConstant;";
@@ -52,7 +54,7 @@ public final class CelestiumMixinTargetTest {
         mixinCount += auditConfig(ProjectFiles.of("src", "main", "resources", "celestium.mixins.json"), "mixins");
         mixinCount += auditConfig(ProjectFiles.of("src", "main", "resources", "celestium.client.mixins.json"), "client");
 
-        check(mixinCount == 28, "Expected 28 configured Mixins, found " + mixinCount);
+        check(mixinCount == 41, "Expected 41 configured Mixins, found " + mixinCount);
         auditAnvilRegression();
         auditSourceSelectors();
 

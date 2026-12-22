@@ -1,0 +1,32 @@
+{
+  "parent": "celestium:celestium/who_needs_ladders",
+  "display": {
+    "icon": {
+      "id": "celestium:celestium_leggings"
+    },
+    "title": {
+      "translate": "advancements.celestium.celestium.frequent_flyer.title",
+      "color": "light_purple"
+    },
+    "description": {
+      "translate": "advancements.celestium.celestium.frequent_flyer.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "frequent_flyer": {
+      "trigger": "celestium:action_performed",
+      "conditions": {
+        "action": "celestium:frequent_flyer"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "frequent_flyer"
+    ]
+  ]
+}

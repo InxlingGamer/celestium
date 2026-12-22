@@ -21,10 +21,14 @@ final class VisionBatch implements SubmitNodeCollector.CustomGeometryRenderer {
     private final float[] vertices;
     private final int[] colors;
     private final byte[] directions;
+    /** The color of each ore, for the ore counter. */
+    final int[] oreColors;
 
     VisionBatch(int x, int y, int z, int[] ores) {
         this.x = x; this.y = y; this.z = z;
         oreCount = ores.length / 2;
+        oreColors = new int[oreCount];
+        for (int ore = 0; ore < oreCount; ore++) oreColors[ore] = ores[ore * 2 + 1];
         float[] built = new float[oreCount * 72];
         int[] builtColors = new int[oreCount * 12];
         byte[] builtDirections = new byte[oreCount * 12];

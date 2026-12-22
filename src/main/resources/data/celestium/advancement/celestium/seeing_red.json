@@ -1,0 +1,32 @@
+{
+  "parent": "celestium:celestium/a_strange_energy",
+  "display": {
+    "icon": {
+      "id": "celestium:celestium_sword"
+    },
+    "title": {
+      "translate": "advancements.celestium.celestium.seeing_red.title",
+      "color": "light_purple"
+    },
+    "description": {
+      "translate": "advancements.celestium.celestium.seeing_red.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "seeing_red": {
+      "trigger": "celestium:action_performed",
+      "conditions": {
+        "action": "celestium:seeing_red"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "seeing_red"
+    ]
+  ]
+}

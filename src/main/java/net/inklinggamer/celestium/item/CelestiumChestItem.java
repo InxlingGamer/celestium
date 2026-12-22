@@ -34,7 +34,7 @@ public class CelestiumChestItem extends Item {
 
         ItemStack chestStack = player.getItemBySlot(EquipmentSlot.CHEST);
 
-        if (!(chestStack.getItem() instanceof CelestiumChestItem)) {
+        if (!(chestStack.getItem() instanceof CelestiumChestItem) || CelestiumGear.isDormant(chestStack)) {
             removeBonusHealth(player, maxHealthAttribute);
             return;
         }

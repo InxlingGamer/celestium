@@ -32,52 +32,97 @@ public final class CelestiumVisionTest {
         }
     }
     static int count(VisionOreCache cache) { return cache.batches().stream().mapToInt(VisionBatch::oreCount).sum(); }
+
+    private static VisionBatch batchAt(VisionOreCache cache, int x) {
+        return cache.batches().stream().filter(batch -> batch.x == x).findFirst().orElseThrow();
+    }
+
+    private static void batchReuseAndCounts() {
+        FakeWorld world = new FakeWorld();
+        int cyan = 0xff66ffff, gold = 0xffffd700;
+        world.put(-15,0,0,cyan);
+        world.put(16,0,0,gold);
+        world.put(17,0,0,gold);
+        VisionOreCache cache = new VisionOreCache();
+        cache.refresh(world,BlockPos.ZERO,16,true);
+        VisionBatch left = batchAt(cache,-16), right = batchAt(cache,16);
+        check(cache.counts().equals(Map.of(cyan,1,gold,1)),"initial counts");
+
+        cache.refresh(world,new BlockPos(1,0,0),16,true);
+        check(batchAt(cache,-16) == left,"changed clip keeps identical visible ores");
+        check(batchAt(cache,16) != right && batchAt(cache,16).oreCount() == 2,"entering ore rebuilds its batch");
+
+        var batches = cache.batches();
+        world.put(-16,0,0,gold);
+        world.add(1,0,0).put(0,0,0,gold);
+        world.put(17,0,0,gold);
+        cache.refresh(world,new BlockPos(1,0,0),16,true);
+        check(cache.batches() == batches,"revision and replacement with identical visible ores keep batches");
+        world.put(-15,0,0,gold);
+        cache.refresh(world,new BlockPos(1,0,0),16,true);
+        check(batchAt(cache,-16) != left && batchAt(cache,-16).oreColors[0] == gold,"color alone rebuilds a batch");
+
+        for (int x : new int[]{2,3,0,1}) {
+            cache.refresh(world,new BlockPos(x,0,0),16,true);
+        }
+        Map<Integer,Integer> recount = new HashMap<>();
+        for (VisionBatch batch : cache.batches()) for (int color : batch.oreColors) recount.merge(color,1,Integer::sum);
+        check(cache.counts().equals(recount) && recount.equals(Map.of(gold,3)),"lazy counts match a full recount after moves");
+        cache.clear();
+        check(cache.counts().isEmpty(),"clearing drops cached counts");
+    }
+
     public static void main(String[] args) throws Exception {
+        batchReuseAndCounts();
         FakeWorld world = new FakeWorld();
         world.put(-16,-16,-16,0xff66ffff); world.put(16,16,16,0xffffd700);
         world.put(17,0,0,0xffffd700); world.put(-17,0,0,0xffffd700);
         VisionOreCache cache = new VisionOreCache();
-        cache.refresh(world,BlockPos.ZERO,true);
+        cache.refresh(world,BlockPos.ZERO,16,true);
         check(count(cache) == 2,"complete first activation and exact inclusive corners");
         long reads = cache.blockReads;
         var batches = cache.batches();
-        for (int i=0;i<40;i++) cache.refresh(world,BlockPos.ZERO,true);
+        for (int i=0;i<40;i++) cache.refresh(world,BlockPos.ZERO,16,true);
         check(cache.blockReads == reads && cache.batches() == batches,"unchanged cache reads no blocks and reuses immutable batches");
         try { batches.clear(); throw new AssertionError("mutable batches"); } catch (UnsupportedOperationException expected) {}
-        cache.refresh(world,new BlockPos(1,0,0),true);
+        cache.refresh(world,new BlockPos(1,0,0),16,true);
         check(count(cache) == 2,"movement replaces exiting ore with newly in-range ore");
         check(cache.blockReads == reads,"movement reuses sections");
         world.put(17,0,0,0);
-        cache.refresh(world,new BlockPos(1,0,0),true);
+        cache.refresh(world,new BlockPos(1,0,0),16,true);
         check(count(cache) == 1,"mined ore removed next tick");
         world.put(17,0,0,0xff123456);
-        cache.refresh(world,new BlockPos(1,0,0),true);
+        cache.refresh(world,new BlockPos(1,0,0),16,true);
         check(count(cache) == 2,"new ore included next tick");
         FakeSection replacement = world.add(1,0,0); replacement.put(1,0,0,0xffabcdef);
-        cache.refresh(world,new BlockPos(1,0,0),true);
+        cache.refresh(world,new BlockPos(1,0,0),16,true);
         check(count(cache) == 2,"section packet replacement identity");
         world.sections.remove(BlockPos.asLong(1,0,0));
-        cache.refresh(world,new BlockPos(1,0,0),true);
+        cache.refresh(world,new BlockPos(1,0,0),16,true);
         check(count(cache) == 1,"unloaded chunk never retains outlines");
         cache.clear(); check(cache.batches().isEmpty(),"world and helmet clearing");
         FakeWorld empty = new FakeWorld(); empty.add(0,0,0);
-        cache.refresh(empty,BlockPos.ZERO,true);
+        cache.refresh(empty,BlockPos.ZERO,16,true);
         check(count(cache) == 0 && empty.sections.values().iterator().next().reads == 0,"palette skipping");
         FakeWorld bounded = new FakeWorld(); bounded.min = 0; bounded.max = 2;
         bounded.put(0,0,0,0xff123456); bounded.put(0,2,0,0xff123456); bounded.put(0,3,0,0xff123456);
-        cache.clear(); cache.refresh(bounded,BlockPos.ZERO,true);
+        cache.clear(); cache.refresh(bounded,BlockPos.ZERO,16,true);
         check(count(cache) == 2,"inclusive build height");
         FakeWorld preload = new FakeWorld(); preload.put(0,0,0,0xff123456); preload.put(16,0,0,0xff123456);
         cache.clear(); int scanned = cache.sectionsScanned;
-        cache.refresh(preload,BlockPos.ZERO,false);
+        cache.refresh(preload,BlockPos.ZERO,16,false);
         check(cache.sectionsScanned - scanned == 1,"bounded disabled prewarming");
-        cache.refresh(preload,BlockPos.ZERO,true);
+        cache.refresh(preload,BlockPos.ZERO,16,true);
         check(count(cache) == 2,"activation completes missing prewarm sections immediately");
+        FakeWorld ranged = new FakeWorld(); for (int x : new int[]{1,2,40,41}) ranged.put(x,0,0,0xff123456); ranged.put(0,-40,40,0xff123456);
+        cache.clear(); cache.refresh(ranged,BlockPos.ZERO,1,true); check(count(cache) == 1,"range 1 shows only the neighbor");
+        cache.refresh(ranged,BlockPos.ZERO,40,true); check(count(cache) == 4,"a larger range adds far ores");
+        cache.refresh(ranged,BlockPos.ZERO,1,true); check(count(cache) == 1,"a smaller range removes them again");
         String renderer = read("CelestiumXrayRenderer.java");
         check(renderer.contains("CompareOp.ALWAYS_PASS, false") && renderer.contains("cullFrustum.isVisible"),"through-wall and view-only culling");
         check(!renderer.contains("List.copyOf") && !renderer.contains("Vector3f"),"no frame list copy or normal allocation");
         String controller = read("CelestiumXrayController.java");
-        check(controller.contains(".is(ModItems.CELESTIUM_HELMET)") && controller.contains("helmetEquipped && xrayEnabledByPlayer"),"canonical helmet and toggle gates");
+        check(controller.contains("CelestiumGear.isActive(helmet, ModItems.CELESTIUM_HELMET)") && controller.contains("helmetEquipped && xrayEnabledByPlayer"),"active Celestium helmet and toggle gates");
         check(controller.contains("currentWorld != client.level") && controller.contains("currentWorld != Minecraft.getInstance().level"),"world isolation");
         check(controller.contains("CelestiumXrayIrisCompat.isShadowPass()"),"shadow pass exclusion");
         checkGeometry();
@@ -134,13 +179,13 @@ public final class CelestiumVisionTest {
                 if(ores>0) { world.put(x,y,z,0xff66ffff); ores--; }
             }
             VisionOreCache cache = new VisionOreCache();
-            long start=System.nanoTime(); cache.refresh(world,BlockPos.ZERO,true); long cold=System.nanoTime()-start;
-            for(int i=0;i<500;i++) cache.refresh(world,BlockPos.ZERO,true);
+            long start=System.nanoTime(); cache.refresh(world,BlockPos.ZERO,16,true); long cold=System.nanoTime()-start;
+            for(int i=0;i<500;i++) cache.refresh(world,BlockPos.ZERO,16,true);
             long[] samples=new long[1000];
-            for(int i=0;i<samples.length;i++){start=System.nanoTime();cache.refresh(world,BlockPos.ZERO,true);samples[i]=System.nanoTime()-start;}
+            for(int i=0;i<samples.length;i++){start=System.nanoTime();cache.refresh(world,BlockPos.ZERO,16,true);samples[i]=System.nanoTime()-start;}
             Arrays.sort(samples);
             long warmReads=cache.blockReads;
-            cache.refresh(world,BlockPos.ZERO,true);
+            cache.refresh(world,BlockPos.ZERO,16,true);
             check(cache.blockReads == warmReads,"warm activation scan work");
             System.out.printf("Vision cache ores=%d cold=%.3fms warm median/p95/p99=%.3f/%.3f/%.3fms blockReads=%d%n",count(cache),cold/1e6,samples[500]/1e6,samples[950]/1e6,samples[990]/1e6,cache.blockReads);
         }

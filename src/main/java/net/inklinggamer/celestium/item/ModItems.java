@@ -30,15 +30,7 @@ public class ModItems {
     // ==========================================
     public static final Item CELESTIUM = registerItem("celestium", new CelestiumItem(new Item.Properties().fireResistant().component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true).setId(ItemIds.CELESTIUM)));
 
-    public static final Item SKULK_VENOM = registerItem("skulk_venom", new SkulkVenomItem(new Item.Properties().stacksTo(1).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true).setId(ItemIds.SKULK_VENOM)) {
-        @Override
-        public void appendHoverText(ItemStack stack, Item.TooltipContext context, TooltipDisplay displayComponent, Consumer<Component> textConsumer, TooltipFlag type) {
-            // 1. The Subtitle
-            textConsumer.accept(Component.translatable("tooltip.celestium.skulk_venom.origin").withStyle(ChatFormatting.GRAY));
-            textConsumer.accept(Component.empty());
-            textConsumer.accept(Component.translatable("tooltip.celestium.skulk_venom.cost").withStyle(ChatFormatting.DARK_AQUA));
-        }
-    });
+    public static final Item SKULK_VENOM = registerItem("skulk_venom", new SkulkVenomItem(new Item.Properties().stacksTo(1).component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true).setId(ItemIds.SKULK_VENOM)));
 
     public static final Item WARDEN_HEART = registerItem("warden_heart", new Item(new Item.Properties().component(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true).setId(ItemIds.WARDEN_HEART)));
 

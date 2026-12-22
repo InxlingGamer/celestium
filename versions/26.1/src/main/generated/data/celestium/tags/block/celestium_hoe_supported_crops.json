@@ -4,6 +4,14 @@
     "minecraft:carrots",
     "minecraft:potatoes",
     "minecraft:beetroots",
-    "minecraft:nether_wart"
+    "minecraft:nether_wart",
+    "minecraft:torchflower_crop",
+    "minecraft:torchflower",
+    "minecraft:pitcher_crop",
+    "minecraft:cocoa",
+    "minecraft:sweet_berry_bush",
+    "minecraft:melon_stem",
+    "minecraft:pumpkin_stem",
+    "#minecraft:crops"
   ]
 }
